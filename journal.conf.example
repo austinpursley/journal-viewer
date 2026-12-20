@@ -1,0 +1,7 @@
+# Copy to journal.conf and edit. Environment variables of the same names win.
+
+# The archive: a folder with one folder per year (2019/, 2020/, ...). Only ever read.
+JOURNAL=/path/to/journal
+
+# Optional: a live notes vault (Obsidian or any folder of markdown), indexed as "obsidian-vault".
+OBSIDIAN=

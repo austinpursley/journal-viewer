@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journal · Review trips</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f4f4f2; --border: #e2e2df;
+  --text-primary: #191919; --text-secondary: #666666; --accent: #257de0;
+  --good: #0a8a2a; --bad: #c63b3b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-1: #191919; --surface-2: #222220; --border: #333331;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --accent: #338ced; --good: #3cbf5c; --bad: #ec6a6a;
+  }
+}
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); min-height: 100vh; padding: 20px 28px 80px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 14px; max-width: 900px; }
+a { color: var(--accent); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; position: sticky; top: 0; z-index: 5;
+  background: var(--surface-1); padding: 8px 0; border-bottom: 1px solid var(--border); }
+.chip { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 999px;
+  padding: 3px 11px; font: inherit; font-size: 13px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+.chip .n { opacity: .7; font-variant-numeric: tabular-nums; margin-left: 3px; }
+.sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+button.act { font: inherit; font-size: 13px; padding: 4px 11px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text-primary); cursor: pointer; }
+.progress { margin-left: auto; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.yhead { font-size: 18px; font-weight: 600; margin: 26px 0 8px; display: flex; align-items: center; gap: 8px; }
+.yhead i { width: 14px; height: 14px; border-radius: 3px; background: var(--yc); display: inline-block; }
+.trip { border: 1px solid var(--border); border-left: 6px solid var(--yc); border-radius: 0 10px 10px 0; margin: 10px 0;
+  padding: 10px 14px 12px; background: color-mix(in oklab, var(--yc) 5%, var(--surface-1)); }
+.trip.yes { border-left-color: var(--good); }
+.trip.no { opacity: .5; }
+.trip.no .body { display: none; }
+.row1 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row1 input.name { font: inherit; font-size: 16px; font-weight: 600; border: 1px solid transparent; background: transparent;
+  color: var(--text-primary); padding: 2px 6px; border-radius: 6px; min-width: 280px; flex: 1 1 320px; }
+.row1 input.name:hover, .row1 input.name:focus { border-color: var(--border); background: var(--surface-1); }
+select, input[type=datetime-local], input.comment { font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
+.pill { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
+.pill.high { border-color: var(--good); color: var(--good); }
+.pill.low { border-style: dashed; }
+.pill.edited { border-color: var(--accent); color: var(--accent); }
+.dates { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 4px; font-size: 13px; color: var(--text-secondary); }
+.dates b { color: var(--text-primary); font-weight: 500; }
+.reasons { margin: 4px 0 8px; padding-left: 18px; font-size: 12.5px; color: var(--text-secondary); }
+.strip { display: flex; gap: 4px; overflow: hidden; margin: 6px 0; }
+.strip a { flex: 0 0 auto; }
+.strip img { width: 92px; height: 92px; object-fit: cover; border-radius: 6px; display: block; background: var(--surface-2); }
+.strip .none { font-size: 12px; color: var(--text-secondary); padding: 8px 0; }
+.counts { font-size: 12.5px; color: var(--text-secondary); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.actions .yesb[aria-pressed="true"] { background: var(--good); color: #fff; border-color: var(--good); }
+.actions .nob[aria-pressed="true"] { background: var(--bad); color: #fff; border-color: var(--bad); }
+input.comment { flex: 1 1 260px; }
+.saved { font-size: 12px; color: var(--text-secondary); min-width: 50px; }
+.orph { margin-top: 36px; }
+.orph li { margin: 4px 0; font-size: 13px; }
+dialog { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); color: var(--text-primary); padding: 16px 18px; }
+dialog label { display: block; margin: 8px 0; font-size: 13px; }
+dialog input { margin-left: 6px; }
+.empty { color: var(--text-secondary); padding: 30px 0; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <script src="nav.js"></script>
+  <h1>Review trips</h1>
+  <div class="sub" id="sub"></div>
+  <div class="bar" id="bar"></div>
+  <div id="list"></div>
+  <div class="orph" id="orph"></div>
+  <dialog id="add">
+    <form method="dialog" id="addForm">
+      <b>Add a trip I missed</b>
+      <label>Name <input name="name" required size="34"></label>
+      <label>Start <input type="datetime-local" name="start" required></label>
+      <label>End <input type="datetime-local" name="end" required></label>
+      <label>Type <select name="kind"><option>trip</option><option>backpacking</option><option>day trip</option><option>visit</option></select></label>
+      <div class="actions"><button class="act" value="ok">Add</button><button class="act" value="cancel" formnovalidate>Cancel</button></div>
+    </form>
+  </dialog>
+</div>
+<script src="data.js"></script>
+<script src="trips-data.js"></script>
+<script>
+const J = window.JOURNAL, T = window.TRIPS;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fileUrl = p => "../sources/" + p.split("/").map(encodeURIComponent).join("/");
+const DARK = matchMedia("(prefers-color-scheme: dark)").matches;
+const yearColor = y => {   // same as v1: newest warm, oldest cool
+  const t = Math.min(1, Math.max(0, (2026 - y) / (2026 - 2009)));
+  return `oklch(${DARK ? 0.72 : 0.63} 0.17 ${(((55 - t * 170) % 360) + 360) % 360})`;
+};
+const KINDS = ["trip", "backpacking", "day trip", "visit", "other"];
+
+// dated files, sorted, for "what's in this window"
+const files = J.rows.map(r => ({ path: r[0], kind: J.kinds[r[1]], date: r[2], prec: r[3], thumb: r[13] }))
+  .filter(f => f.prec === "t" || f.prec === "d").sort((a, b) => a.date < b.date ? -1 : 1);
+function inRange(s, e) {
+  let lo = 0, hi = files.length;
+  const s0 = s.slice(0, 10);
+  while (lo < hi) { const m = (lo + hi) >> 1; files[m].date < s0 ? lo = m + 1 : hi = m; }
+  const out = [];
+  for (let i = lo; i < files.length; i++) {
+    const f = files[i];
+    if (f.date.slice(0, 10) > e.slice(0, 10)) break;
+    if (f.prec === "t" && (f.date.slice(0, 16) < s.slice(0, 16) || f.date.slice(0, 16) > e.slice(0, 16))) continue;
+    out.push(f);
+  }
+  return out;
+}
+
+let saved = {};
+const state = { show: "todo", conf: new Set(["high", "medium", "low"]) };
+const sugById = Object.fromEntries(T.suggestions.map(s => [s.id, s]));
+
+function trips() {   // suggestions with your edits applied, plus trips you added
+  const list = T.suggestions.map(s => ({ ...s, ...(saved[s.id] || {}), id: s.id, sug: s }));
+  for (const [id, r] of Object.entries(saved)) if (!sugById[id]) list.push({ ...r, id, reasons: ["Added by you"], confidence: "yours", signals: [], sug: null });
+  return list.sort((a, b) => a.start < b.start ? -1 : 1);
+}
+const status = t => t.status || "";
+const isTodo = t => !status(t);
+
+async function save(t, patch, el) {
+  const base = t.sug || {};
+  const rec = Object.assign({ name: t.name, start: t.start, end: t.end, kind: t.kind, status: status(t), comment: t.comment || "",
+                              source: t.sug ? "suggested" : "manual", folders: base.folders, notes: base.notes }, saved[t.id] || {}, patch);
+  saved[t.id] = rec;
+  const mark = el && el.closest(".trip")?.querySelector(".saved");
+  if (mark) mark.textContent = "saving…";
+  const r = await fetch("/api/trips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: t.id, record: rec }) });
+  if (mark) mark.textContent = r.ok ? "saved ✓" : "not saved!";
+}
+async function clearRec(id) {
+  delete saved[id];
+  await fetch("/api/trips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, clear: true }) });
+}
+
+const fmtDur = (s, e) => {
+  const h = (new Date(e) - new Date(s)) / 36e5;
+  if (h < 0) return "end is before start";
+  if (h < 20) return `${Math.max(1, Math.round(h))} h`;
+  const nights = Math.round((new Date(e.slice(0, 10)) - new Date(s.slice(0, 10))) / 864e5);
+  return `${nights + 1} days`;
+};
+const fmtDay = d => new Date(d.slice(0, 10) + "T12:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+
+function card(t) {
+  const y = +t.start.slice(0, 4);
+  const fs = inRange(t.start, t.end);
+  const media = fs.filter(f => f.thumb);
+  const n = k => fs.filter(f => f.kind === k).length;
+  const pick = media.length <= 10 ? media : Array.from({ length: 10 }, (_, i) => media[Math.floor(i * (media.length - 1) / 9)]);
+  const edited = t.sug && saved[t.id] && ["name", "start", "end", "kind"].some(k => saved[t.id][k] !== undefined && saved[t.id][k] !== t.sug[k]);
+  const counts = [["photo", "photos"], ["video", "videos"], ["screenshot", "screenshots"], ["audio", "voice memos"], ["note", "notes"], ["doc", "docs"]]
+    .map(([k, l]) => [n(k), l]).filter(([c]) => c).map(([c, l]) => `${c} ${l}`).join(" · ") || "no dated files in this window";
+  return `<div class="trip ${status(t)}" data-id="${t.id}" style="--yc:${yearColor(y)}">
+    <div class="row1">
+      <input class="name" value="${esc(t.name)}" title="Rename">
+      <select class="kind">${KINDS.map(k => `<option${k === t.kind ? " selected" : ""}>${k}</option>`).join("")}</select>
+      <span class="pill ${t.confidence}" title="How sure the suggestion is">${t.confidence === "yours" ? "added by you" : t.confidence + " confidence"}</span>
+      ${edited ? `<span class="pill edited">edited</span>` : ""}
+      ${Object.values(saved).some(r => r.merged_into === t.id) ? `<span class="pill edited" title="Reset to undo">merged</span>` : ""}
+    </div>
+    <div class="body">
+      <div class="dates"><b>${fmtDay(t.start)}</b> → <b>${fmtDay(t.end)}</b> · ${fmtDur(t.start, t.end)}
+        <span style="margin-left:10px">from <input type="datetime-local" class="start" value="${t.start.slice(0, 16)}"></span>
+        <span>to <input type="datetime-local" class="end" value="${t.end.slice(0, 16)}"></span></div>
+      <ul class="reasons">${(t.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
+      <div class="strip">${pick.length ? pick.map(f => `<a href="${fileUrl(f.path)}" target="_blank" title="${esc(f.date.replace("T", " "))} · ${esc(f.path)}"><img loading="lazy" src="thumbs/${f.thumb}.jpg" alt=""></a>`).join("") : `<div class="none">No photos in this window</div>`}</div>
+      <div class="counts">${counts}</div>
+    </div>
+    <div class="actions">
+      <button class="act yesb" aria-pressed="${status(t) === "yes"}">✓ Yes, a trip</button>
+      <button class="act nob" aria-pressed="${status(t) === "no"}">✗ Not a trip</button>
+      <button class="act merge" title="Fold the next trip into this one (one longer trip)">Merge with next ↓</button>
+      ${t.sug ? (saved[t.id] ? `<button class="act reset" title="Forget your answer and edits">Reset</button>` : "") : `<button class="act del">Remove</button>`}
+      <input class="comment" placeholder="Comment for Claude (what was off?)" value="${esc(t.comment || "")}">
+      <span class="saved"></span>
+    </div>
+  </div>`;
+}
+
+function render() {
+  const all = trips().filter(t => status(t) !== "merged");
+  const shown = all.filter(t => (state.show === "all" || (state.show === "todo" ? isTodo(t) : status(t) === state.show)) &&
+                                (t.confidence === "yours" || state.conf.has(t.confidence)));
+  const cnt = s => all.filter(t => s === "todo" ? isTodo(t) : status(t) === s).length;
+  const cc = c => all.filter(t => t.confidence === c && (state.show === "all" || (state.show === "todo" ? isTodo(t) : status(t) === state.show))).length;
+  $("bar").innerHTML =
+    [["todo", "To review"], ["yes", "Yes"], ["no", "Not a trip"], ["all", "All"]].map(([k, l]) =>
+      `<button class="chip" data-show="${k}" aria-pressed="${state.show === k}">${l}<span class="n">${k === "all" ? all.length : cnt(k)}</span></button>`).join("") +
+    `<span class="sep"></span>` +
+    ["high", "medium", "low"].map(c => `<button class="chip" data-conf="${c}" aria-pressed="${state.conf.has(c)}">${c}<span class="n">${cc(c)}</span></button>`).join("") +
+    `<span class="sep"></span><button class="act" id="addBtn">+ Add a trip I missed</button>` +
+    `<span class="progress">${all.length - cnt("todo")} of ${all.length} answered</span>`;
+  let h = "", lastY = null;
+  for (const t of shown) {
+    const y = t.start.slice(0, 4);
+    if (y !== lastY) { h += `<div class="yhead" style="--yc:${yearColor(+y)}"><i></i>${y}</div>`; lastY = y; }
+    h += card(t);
+  }
+  $("list").innerHTML = h || `<div class="empty">Nothing here with these filters.</div>`;
+  const orph = (T.orphan_notes || []);
+  $("orph").innerHTML = orph.length ? `<h3>Trip notes I couldn't match to photos</h3>
+    <div class="sub">These look like trips but I found no photos or exact dates for them. Add any that were real trips.</div>
+    <ul>${orph.map((o, i) => `<li><a href="${fileUrl(o.path)}" target="_blank">${esc(o.path.split("/").pop())}</a> <span class="counts">${esc(o.date.slice(0, 10))}</span>
+      <button class="act" data-orph="${i}" style="font-size:12px;padding:1px 8px">Add as trip…</button></li>`).join("")}</ul>` : "";
+}
+
+const tripOf = el => trips().find(t => t.id === el.closest(".trip").dataset.id);
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.show) { state.show = b.dataset.show; return render(); }
+  if (b.dataset.conf) { const c = b.dataset.conf; state.conf.has(c) ? state.conf.delete(c) : state.conf.add(c); return render(); }
+  if (b.id === "addBtn") return openAdd({});
+  if (b.dataset.orph) {
+    const o = T.orphan_notes[+b.dataset.orph];
+    const d = o.date.length >= 10 ? o.date.slice(0, 10) : (o.date.length === 7 ? o.date + "-01" : "");
+    return openAdd({ name: o.label.replace(/^\d{4}(-\d{1,2}){0,2}-?/, "").replace(/[-_]/g, " "), start: d ? d + "T08:00" : "", end: d ? d + "T18:00" : "" });
+  }
+  if (!b.closest(".trip")) return;
+  const t = tripOf(b);
+  if (b.classList.contains("yesb")) { await save(t, { status: status(t) === "yes" ? "" : "yes" }, b); return render(); }
+  if (b.classList.contains("nob")) { await save(t, { status: status(t) === "no" ? "" : "no" }, b); return render(); }
+  if (b.classList.contains("reset") || b.classList.contains("del")) {
+    for (const [id, r] of Object.entries(saved)) if (r.merged_into === t.id) await clearRec(id);   // un-merge too
+    await clearRec(t.id); return render();
+  }
+  if (b.classList.contains("merge")) {
+    // the next trip card on the page (what you can see), not a hidden one
+    let el = b.closest(".trip").nextElementSibling;
+    while (el && !el.classList.contains("trip")) el = el.nextElementSibling;
+    if (!el) { b.textContent = "No trip below to merge"; setTimeout(() => b.textContent = "Merge with next ↓", 2000); return; }
+    const nx = trips().find(x => x.id === el.dataset.id);
+    if (b.dataset.armed !== nx.id) {           // first click: ask in the button itself
+      b.dataset.armed = nx.id;
+      b.textContent = `Click again to merge “${nx.name}” into this`;
+      b.style.borderColor = "var(--accent)";
+      setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = "Merge with next ↓"; b.style.borderColor = ""; } }, 5000);
+      return;
+    }
+    await save(t, { start: nx.start < t.start ? nx.start : t.start, end: nx.end > t.end ? nx.end : t.end,
+                    comment: [t.comment, `merged with ${nx.name}`].filter(Boolean).join("; ") }, b);
+    await save(nx, { status: "merged", merged_into: t.id });
+    return render();
+  }
+});
+let typing;
+document.addEventListener("change", async e => {
+  const el = e.target; if (!el.closest(".trip")) return;
+  const t = tripOf(el);
+  if (el.classList.contains("kind")) await save(t, { kind: el.value }, el);
+  if (el.classList.contains("start") || el.classList.contains("end")) {
+    if (!el.value) return;
+    await save(t, { [el.classList.contains("start") ? "start" : "end"]: el.value }, el);
+    render();
+  }
+  if (el.classList.contains("name")) await save(t, { name: el.value.trim() || t.name }, el);
+  if (el.classList.contains("comment")) await save(t, { comment: el.value }, el);
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches(".trip input.name, .trip input.comment")) e.target.blur(); });
+
+function openAdd(v) {
+  const f = $("addForm");
+  f.name.value = v.name || ""; f.start.value = v.start || ""; f.end.value = v.end || ""; f.kind.value = "trip";
+  $("add").showModal();
+}
+$("add").addEventListener("close", async () => {
+  if ($("add").returnValue !== "ok") return;
+  const f = $("addForm");
+  const id = "u" + Date.now();
+  saved[id] = { name: f.name.value, start: f.start.value, end: f.end.value, kind: f.kind.value, status: "yes", source: "manual" };
+  await fetch("/api/trips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, record: saved[id] }) });
+  render();
+});
+
+const home = (T.home || []).map(h => `${h.from.slice(0, 7)} → ${h.to.slice(0, 7)} at ${h.lat}, ${h.lon}`).join("; ");
+$("sub").innerHTML = `${T.suggestions.length} suggested trips, worked out from where photos were taken (more than ${T.away_km} km from home), ` +
+  `trip-like folder names, your trip notes, and bursts of photos. Home, as the photos show it: ${esc(home)}. ` +
+  `Fix names, types and times in place; everything saves as you go to <code>curation/trips.json</code>. ` +
+  `Trips you mark <b>Yes</b> appear in <a href="trips.html">Trips</a>.`;
+
+fetch("/api/trips").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(d => { saved = d || {}; render(); });
+</script>
+</body>
+</html>

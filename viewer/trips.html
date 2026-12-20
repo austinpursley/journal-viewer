@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journal · Trips</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f4f4f2; --empty: #ececea; --border: #e2e2df;
+  --text-primary: #191919; --text-secondary: #666666; --accent: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-1: #191919; --surface-2: #222220; --empty: #2a2a28; --border: #333331;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --accent: #338ced;
+  }
+}
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); min-height: 100vh; padding: 20px 28px 80px; }
+a { color: var(--accent); }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 14px; }
+.nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.nav a.act { font-size: 13px; padding: 4px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2);
+  color: var(--text-primary); text-decoration: none; }
+.nav a.act.cur { background: var(--text-primary); color: var(--surface-1); }
+.nav a.tools { margin-left: auto; font-size: 12px; color: var(--text-secondary); text-decoration: none; }
+
+
+.yhead { font-size: 18px; font-weight: 600; margin: 28px 0 10px; display: flex; align-items: baseline; gap: 10px;
+  border-bottom: 2px solid var(--yc); padding-bottom: 4px; }
+.yhead .ys { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, var(--card)); gap: 8px; }
+.ch { border-radius: 10px; overflow: hidden; background: color-mix(in oklab, var(--yc) 9%, var(--surface-1)); text-decoration: none; color: inherit; display: flex; flex-direction: column;
+  border: 1px solid color-mix(in oklab, var(--yc) 35%, var(--border)); transition: transform .08s; }
+.ch:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.ch .cover { aspect-ratio: 4 / 3; background: var(--empty) center / cover no-repeat; position: relative; }
+.ch .meta { padding: 8px 10px 10px; border-top: 5px solid var(--yc); }
+.ch .t { font-weight: 600; font-size: 14px; line-height: 1.25; }
+.ch .d, .ch .c { font-size: 12px; color: var(--text-secondary); }
+
+/* chapter page */
+.hero { position: relative; border-radius: 14px; overflow: hidden; min-height: 300px; background: var(--empty) center / cover no-repeat;
+  display: flex; align-items: flex-end; margin-bottom: 18px; }
+.hero .over { width: 100%; padding: 60px 22px 18px; background: linear-gradient(transparent, rgba(0,0,0,.72)); color: #fff; }
+.hero h2 { margin: 0; font-size: 28px; display: flex; align-items: center; gap: 10px; }
+.hero h2 .ren { font: inherit; font-size: 14px; line-height: 1; padding: 6px 9px; border-radius: 8px; border: 0; cursor: pointer;
+  background: rgba(0,0,0,.35); color: #fff; opacity: .75; }
+.hero h2 .ren:hover { opacity: 1; background: rgba(0,0,0,.55); }
+.hero .rnform { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hero .rnform input { font: inherit; font-size: 24px; font-weight: 700; padding: 4px 10px; border-radius: 8px; border: 2px solid var(--yc);
+  background: rgba(0,0,0,.55); color: #fff; min-width: min(520px, 70vw); }
+.hero .rnform button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 8px; border: 0; cursor: pointer; background: #fff; color: #111; }
+.hero .rnform button.cancel { background: rgba(0,0,0,.45); color: #fff; }
+.hero .hm { font-size: 14px; opacity: .92; }
+.hero { border-bottom: 6px solid var(--yc); }
+.hero .yr { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; background: rgba(0,0,0,.35); padding: 2px 9px; border-radius: 999px; margin-bottom: 6px; }
+.hero .yr i { width: 10px; height: 10px; border-radius: 3px; background: var(--yc); display: inline-block; }
+.pn { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; margin: 0 0 14px; }
+.stats { display: flex; gap: 22px; flex-wrap: wrap; margin: 0 0 18px; }
+.stats div { font-size: 12px; color: var(--text-secondary); }
+.stats b { display: block; font-size: 20px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.more { font: inherit; font-size: 13px; margin-top: 6px; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); cursor: pointer; }
+.addbtn { margin-left: auto; align-self: center; font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--accent);
+  background: var(--surface-1); color: var(--accent); cursor: pointer; }
+.addp { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 0 0 18px; background: var(--surface-2); }
+.addh { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.addh input { font: inherit; font-size: 13px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1);
+  color: var(--text-primary); width: 320px; }
+.addh .hint { font-size: 12px; color: var(--text-secondary); flex: 1; }
+.addh .more { margin: 0; }
+.cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 6px; max-height: 560px; overflow: auto; }
+.cand { display: flex; gap: 10px; align-items: center; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px; }
+.cand img, .cand .ic { width: 54px; height: 54px; object-fit: cover; border-radius: 5px; flex: 0 0 auto; background: var(--empty);
+  display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.cand .ci { flex: 1; min-width: 0; font-size: 13px; }
+.cand .ci a { font-weight: 600; word-break: break-all; }
+.cand .cm { font-size: 11.5px; color: var(--text-secondary); }
+.cand .cs { font-size: 12px; color: var(--text-secondary); margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cand mark { background: color-mix(in oklab, var(--accent) 25%, transparent); color: inherit; }
+.pin { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--accent); background: var(--surface-1); color: var(--accent); cursor: pointer; white-space: nowrap; }
+.pin.on { background: var(--accent); color: #fff; }
+.removed { margin: 20px 0; font-size: 13px; color: var(--text-secondary); }
+.removed summary { cursor: pointer; }
+.removed div { margin: 4px 0 4px 14px; }
+.removed .more { margin: 0 0 0 6px; padding: 1px 8px; font-size: 12px; }
+.warn { font-size: 12px; color: var(--text-secondary); border-left: 3px solid #f2a600; padding-left: 8px; margin: 0 0 14px; }
+.empty { color: var(--text-secondary); padding: 20px 0; }
+</style>
+<link rel="stylesheet" href="cards.css">
+</head>
+<body>
+<div class="viz-root">
+  <script src="nav.js"></script>
+  <div id="main"></div>
+</div>
+<script src="data.js"></script>
+<script src="streams-data.js"></script>
+<script src="kinds.js"></script>
+<script src="streams.js"></script>
+<script src="cards.js"></script>
+<script src="trips-data.js"></script>
+<script src="eras.js"></script>
+<script>
+const J = window.JOURNAL, T = window.TRIPS;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fileUrl = p => "../sources/" + p.split("/").map(encodeURIComponent).join("/");
+const DARK = matchMedia("(prefers-color-scheme: dark)").matches;
+// Colors follow your life eras (eras.js): a trip takes the color of the era it starts in.
+const yearColor = y => JERAS.yearColor(y);
+const eraC = d => JERAS.color(d);
+
+// every file in the index; dated ones (to the day or time) sorted, for "what's in this window"
+const ALL = J.rows.map(r => ({ path: r[0], name: (J.titles && J.titles[r[0]]) || r[0].split("/").pop(), dir: r[0].slice(0, r[0].lastIndexOf("/")), kind: J.kinds[r[1]],
+  date: r[2], prec: r[3], words: r[8], snippet: r[10], thumb: r[13], tr: r[14], page: r[15] }));
+const FILE = Object.fromEntries(ALL.map(f => [f.path, f]));
+const files = ALL.filter(f => f.prec === "t" || f.prec === "d").sort((a, b) => a.date < b.date ? -1 : 1);
+const dirCount = {};
+for (const f of ALL) dirCount[f.dir] = (dirCount[f.dir] || 0) + 1;
+function inRange(s, e) {
+  let lo = 0, hi = files.length; const s0 = s.slice(0, 10);
+  while (lo < hi) { const m = (lo + hi) >> 1; files[m].date < s0 ? lo = m + 1 : hi = m; }
+  const out = [];
+  for (let i = lo; i < files.length; i++) {
+    const f = files[i];
+    if (f.date.slice(0, 10) > e.slice(0, 10)) break;
+    if (f.prec === "t" && (f.date.slice(0, 16) < s.slice(0, 16) || f.date.slice(0, 16) > e.slice(0, 16))) continue;
+    out.push(f);
+  }
+  return out;
+}
+const within = (f, c) => (f.prec === "t" && f.date.slice(0, 16) >= c.start.slice(0, 16) && f.date.slice(0, 16) <= c.end.slice(0, 16)) ||
+                         (f.prec === "d" && f.date.slice(0, 10) >= c.start.slice(0, 10) && f.date.slice(0, 10) <= c.end.slice(0, 10));
+const isImg = p => /\.(jpe?g|png|webp|gif)$/i.test(p);
+const byDate = (a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+
+let chapters = [], saved = {};
+const SUG = Object.fromEntries(T.suggestions.map(s => [s.id, s]));
+
+// A chapter = the files dated inside its window, minus ones you removed, plus ones you added.
+function buildOne(id, r) {
+  const s = SUG[id] || {};
+  const c = { id, name: r.name || s.name, start: r.start || s.start, end: r.end || s.end,
+              notes: r.notes || s.notes || [], comment: r.comment || "", warn: "" };
+  if (!c.start) return null;
+  if (!c.end || c.end < c.start) { c.warn = `The saved end (${(c.end || "none").replace("T", " ")}) is before the start, so this trip shows the start day only. Fix it in Review trips.`; c.end = c.start.slice(0, 10) + "T23:59"; }
+  c.removed = new Set(r.removed || []);
+  c.addedSet = new Set(r.added || []);
+  const related = new Set([...(r.added || []), ...c.notes].filter(p => !c.removed.has(p)));
+  const added = [...related].map(p => FILE[p]).filter(Boolean);
+  const win = inRange(c.start, c.end);
+  const winSet = new Set(win.map(f => f.path));
+  c.files = win.filter(f => !c.removed.has(f.path)).concat(added.filter(f => within(f, c) && !winSet.has(f.path))).sort(byDate);
+  c.extra = added.filter(f => !within(f, c)).sort(byDate);           // pinned, dated outside the trip (or undated)
+  c.media = c.files.filter(f => f.thumb);
+  c.y = +c.start.slice(0, 4);
+  c.days = Math.round((new Date(c.end.slice(0, 10)) - new Date(c.start.slice(0, 10))) / 864e5) + 1;
+  const pool = c.media.length ? c.media : c.extra.filter(f => f.thumb);
+  const imgs = pool.filter(f => f.kind === "photo");
+  const src = imgs.length ? imgs : pool;
+  c.cover = src[Math.floor(src.length * 0.4)] || null;
+  return c;
+}
+function buildChapters() {
+  return Object.entries(saved).filter(([, r]) => r.status === "yes").map(([id, r]) => buildOne(id, r)).filter(Boolean)
+    .sort((a, b) => a.start < b.start ? -1 : 1);
+}
+
+const fmtD = (d, y = true) => { const x = new Date(d.slice(0, 10) + "T12:00");
+  return x.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(y ? { year: "numeric" } : {}) }); };
+const fmtAny = f => f.prec === "y" ? f.date.slice(0, 4) : f.prec === "m" ?
+  new Date(f.date.slice(0, 7) + "-15T12:00").toLocaleDateString(undefined, { month: "short", year: "numeric" }) : fmtD(f.date);
+const span = c => c.start.slice(0, 10) === c.end.slice(0, 10) ? fmtD(c.start) :
+  `${fmtD(c.start, c.start.slice(0, 4) !== c.end.slice(0, 4))} – ${fmtD(c.end)}`;
+const dur = c => c.days === 1 ? "1 day" : `${c.days} days`;
+const counts = fs => {
+  const n = k => fs.filter(f => f.kind === k).length;
+  return [["photo", "photos"], ["video", "videos"], ["audio", "memos"], ["note", "notes"], ["doc", "docs"]].map(([k, l]) => [n(k), l])
+    .filter(([x]) => x).map(([x, l]) => `${x.toLocaleString()} ${x === 1 ? l.replace(/s$/, "") : l}`).join(" · ");
+};
+
+// ---------- index ----------
+function renderIndex() {
+  document.title = "Journal · Trips";
+  const years = [...new Set(chapters.map(c => c.y))].sort((a, b) => b - a);
+  let h = `<h1>Trips</h1><div class="sub">${chapters.length} trips you confirmed in Review trips · newest first. ` +
+    `Each one opens as a scrapbook page: photos, voice memos and notes, day by day.</div>`;
+  for (const y of years) {
+    const cs = chapters.filter(c => c.y === y).reverse();
+    if (!cs.length) continue;
+    h += `<div class="yhead" id="y${y}" style="--yc:${yearColor(y)}">${y}<span class="ys">${cs.length} trip${cs.length > 1 ? "s" : ""}</span></div><div class="grid">`;
+    for (const c of cs) {
+      const cov = c.cover ? `background-image:url('thumbs/${c.cover.thumb}.jpg')` : "";
+      h += `<a class="ch" href="#c=${c.id}" style="--yc:${eraC(c.start)}">
+        <div class="cover" style="${cov}"></div>
+        <div class="meta"><div class="t">${esc(c.name)}</div><div class="d">${span(c)} · ${dur(c)}</div>
+        <div class="c">${counts(c.files.concat(c.extra)) || "no dated files"}</div></div></a>`;
+    }
+    h += `</div>`;
+  }
+  $("main").innerHTML = h;
+}
+
+// ---------- pieces of a chapter page ----------
+const xBtn = (f, pinned) => `<button class="xb" data-x="${esc(f.path)}" title="${pinned ? "Unpin from this trip" : "Remove from this trip"}">✕</button>`;
+// one grid of the same file cards every view uses (cards.js), in time order
+function cardGrid(list, key, cap = 48) {
+  const sorted = list.slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  let h = `<div class="cards" data-day="${key}">` + sorted.map((f, j) => {
+    const card = CARDS.html(f, { hb: xBtn(f, cur.c.addedSet.has(f.path)), ec: eraC(f.date) });
+    return j >= cap ? card.replace('<div ', '<div hidden ') : card;
+  }).join("") + `</div>`;
+  if (list.length > cap) h += `<button class="more" data-more="${key}">Show all ${list.length}</button>`;
+  return h;
+}
+
+// ---------- "Add related files" suggestions ----------
+const STOPW = new Set("trip trips with from the and dc ul uw dcul hike hikes trail loop part day days visit work family fam others solo friends".split(" "));
+async function candidates(c) {
+  const have = new Set(c.files.concat(c.extra).map(f => f.path));
+  const out = new Map();
+  const add = (f, why, score) => {
+    if (!f || have.has(f.path) || c.removed.has(f.path)) return;
+    const o = out.get(f.path) || { f, why: [], score: 0 };
+    if (!o.why.includes(why)) { o.why.push(why); o.score += score; }
+    out.set(f.path, o);
+  };
+  const t0 = new Date(c.start), t1 = new Date(c.end);
+  // 1. same folders as the trip's photos (only folders that are mostly this trip, not a whole year's dump)
+  const tripDirs = {};
+  for (const f of c.media) tripDirs[f.dir] = (tripDirs[f.dir] || 0) + 1;
+  for (const [d, n] of Object.entries(tripDirs)) {
+    if (n < 3 || dirCount[d] > n * 3) continue;
+    for (const f of ALL) if (f.dir === d) add(f, `Same folder as the trip’s photos`, 5);
+  }
+  // 2. dated only to a month (or year) the trip touches
+  const months = new Set(), yrs = new Set();
+  for (let t = new Date(c.start.slice(0, 10)); t <= t1; t = new Date(t.getTime() + 864e5)) { months.add(t.toISOString().slice(0, 7)); yrs.add(t.toISOString().slice(0, 4)); }
+  for (const f of ALL) {
+    if (f.prec === "m" && months.has(f.date.slice(0, 7)) && f.kind !== "photo") add(f, `Dated only to ${fmtAny(f)}`, 3);
+  }
+  // 3. two weeks either side: notes, memos, docs, screenshots, other files
+  const near = inRange(new Date(t0.getTime() - 14 * 864e5).toISOString().slice(0, 16), new Date(t1.getTime() + 14 * 864e5).toISOString().slice(0, 16));
+  for (const f of near) {
+    if (f.kind === "photo" || f.kind === "video" || within(f, c)) continue;
+    const d = new Date(f.date.slice(0, 10) + "T12:00");
+    const before = d < t0, days = Math.max(1, Math.round(Math.abs((before ? t0 : t1) - d) / 864e5));
+    add(f, `${days} day${days > 1 ? "s" : ""} ${before ? "before" : "after"}`, 4 - days / 7);
+  }
+  // 4. notes and transcripts that mention the chapter's name words
+  const words = [...new Set(c.name.toLowerCase().split(/[^a-z0-9']+/))].filter(w => w.length >= 4 && !STOPW.has(w) && !/^\d+$/.test(w));
+  for (const w of words.slice(0, 6)) {
+    try {
+      const r = await fetch("/api/search?q=" + encodeURIComponent(w)).then(r => r.json());
+      for (const hit of (r.hits || []).slice(0, 400)) {
+        const f = FILE[hit.path];
+        if (!f) continue;
+        const fy = f.date.slice(0, 4);
+        const close = (f.prec === "t" || f.prec === "d") ? Math.abs(new Date(f.date.slice(0, 10)) - t0) < 75 * 864e5 : yrs.has(fy);
+        if (!close) continue;
+        add(f, `Mentions “${w}”`, 6);
+        if (hit.snippet && !out.get(f.path).hit) out.get(f.path).hit = hit.snippet;
+      }
+    } catch { }
+  }
+  return [...out.values()].sort((a, b) => b.score - a.score || byDate(a.f, b.f));
+}
+async function searchFiles(q) {
+  const ws = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const out = new Map();
+  for (const f of ALL) if (ws.every(w => f.path.toLowerCase().includes(w))) { out.set(f.path, { f, why: ["Name matches"], score: 2 }); if (out.size > 150) break; }
+  try {
+    const r = await fetch("/api/search?q=" + encodeURIComponent(q)).then(r => r.json());
+    for (const hit of (r.hits || []).slice(0, 150)) {
+      const f = FILE[hit.path]; if (!f) continue;
+      const o = out.get(f.path) || { f, why: [], score: 0 };
+      o.why.push("Text matches"); o.score += 3; o.hit = hit.snippet; out.set(f.path, o);
+    }
+  } catch { }
+  return [...out.values()].sort((a, b) => b.score - a.score || byDate(b.f, a.f));
+}
+const panel = { open: false, id: null, q: "", list: null, loading: false, shown: 60 };
+function panelHtml(c) {
+  if (!panel.open || panel.id !== c.id) return "";
+  const has = new Set(c.files.concat(c.extra).map(f => f.path));
+  let h = `<div class="addp"><div class="addh"><b>Add related files</b>
+    <input type="search" id="addq" placeholder="Search names, notes and transcripts…" value="${esc(panel.q)}">
+    <span class="hint">${panel.q ? "Search results" : "Suggestions: same folders, notes mentioning this trip, files from around these dates"}</span>
+    <button class="more" id="addClose">Close</button></div>`;
+  if (panel.loading) h += `<div class="empty">Looking…</div>`;
+  else if (!panel.list || !panel.list.length) h += `<div class="empty">Nothing found.</div>`;
+  else {
+    h += `<div class="cands">` + panel.list.slice(0, panel.shown).map(({ f, why, hit }) => {
+      const img = f.thumb || f.page;
+      const on = has.has(f.path);
+      return `<div class="cand">${img ? `<img loading="lazy" src="thumbs/${img}.jpg" alt="">` : `<div class="ic">${KINDS.icon(f.kind)}</div>`}
+        <div class="ci"><a href="${fileUrl(f.path)}" target="_blank" title="${esc(f.path)}">${esc(f.name)}</a>
+          <div class="cm">${esc(f.kind)} · ${esc(fmtAny(f))} · ${why.map(esc).join(" · ")}</div>
+          ${hit ? `<div class="cs">${esc(hit).replace(/\[/g, "<mark>").replace(/\]/g, "</mark>")}</div>` : f.snippet ? `<div class="cs">${esc(f.snippet.slice(0, 140))}</div>` : ""}</div>
+        <button class="pin${on ? " on" : ""}" data-pin="${esc(f.path)}">${on ? "Added ✓" : "+ Add"}</button></div>`;
+    }).join("") + `</div>`;
+    if (panel.list.length > panel.shown) h += `<button class="more" id="addMore">Show more (${panel.list.length - panel.shown})</button>`;
+  }
+  return h + `</div>`;
+}
+async function loadPanel(c) {
+  panel.loading = true; panel.list = null; renderChapter(c.id, true);
+  panel.list = panel.q ? await searchFiles(panel.q) : await candidates(c);
+  panel.loading = false; panel.shown = 60; renderChapter(c.id, true);
+}
+
+// ---------- one chapter ----------
+const cur = { c: null };
+function renderChapter(id, keep) {
+  const i = chapters.findIndex(c => c.id === id);
+  const c = chapters[i];
+  if (!c) { location.hash = ""; return; }
+  cur.c = c;
+  const y0 = scrollY;
+  document.title = `${c.name} · Trips`;
+  const prev = chapters[i - 1], next = chapters[i + 1];
+  const heroImg = c.cover ? (isImg(c.cover.path) ? fileUrl(c.cover.path) : `thumbs/${c.cover.thumb}.jpg`) : "";
+  let h = `<div class="pn"><a href="#">← All trips</a><span>${prev ? `<a href="#c=${prev.id}">← ${esc(prev.name)}</a>` : ""}${prev && next ? " &nbsp;·&nbsp; " : ""}${next ? `<a href="#c=${next.id}">${esc(next.name)} →</a>` : ""}</span></div>`;
+  h += `<div class="hero" style="--yc:${eraC(c.start)};${heroImg ? `background-image:url('${heroImg}'),url('thumbs/${c.cover.thumb}.jpg')` : ""}">
+    <div class="over"><div class="yr"><i></i>${c.y}</div><h2><span class="nm">${esc(c.name)}</span><button class="ren" id="renameOpen" title="Rename this trip">✎ Rename</button></h2>
+    <div class="hm">${span(c)} · ${dur(c)}</div></div></div>`;
+  if (c.warn) h += `<div class="warn">${esc(c.warn)}</div>`;
+  const all = c.files.concat(c.extra);
+  const n = k => all.filter(f => f.kind === k).length;
+  h += `<div class="stats">` + [["Days", c.days], ["Photos", n("photo")], ["Videos", n("video")], ["Voice memos", n("audio")], ["Notes", n("note") + n("doc")]]
+    .filter(([, v]) => v).map(([l, v]) => `<div><b>${v.toLocaleString()}</b>${l}</div>`).join("") +
+    `<button class="addbtn" id="addOpen">+ Add related files</button></div>`;
+  h += panelHtml(c);
+  if (c.comment && !/^merged with/.test(c.comment)) h += `<div class="sub">Your note: ${esc(c.comment)}</div>`;
+  if (c.extra.length) {
+    h += CARDS.section(eraC(c.start), `Related files<span class="cnt">trip notes and files you added from outside the trip’s dates · ${counts(c.extra)}</span>`,
+      cardGrid(c.extra, "x"));
+  }
+  // day by day
+  const byDay = new Map();
+  for (const f of c.files) { const d = f.date.slice(0, 10); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(f); }
+  const d0 = new Date(c.start.slice(0, 10) + "T12:00");
+  let k = 0;
+  for (const [d, fs] of byDay) {
+    const dn = Math.round((new Date(d + "T12:00") - d0) / 864e5) + 1;
+    const dayName = new Date(d + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+    h += CARDS.section(eraC(d), `${c.days > 1 ? `<span class="eranm">Day ${dn}</span>` : ""}${dayName}<span class="cnt">${counts(fs)}</span>`, cardGrid(fs, k));
+    k++;
+  }
+  if (!byDay.size) h += `<div class="empty">No dated files fall inside this trip’s dates yet.</div>`;
+  if (c.removed.size) {
+    const rl = [...c.removed].map(p => FILE[p]).filter(Boolean);
+    h += `<details class="removed"><summary>${rl.length} file${rl.length > 1 ? "s" : ""} removed from this trip</summary>` +
+      rl.map(f => `<div>${KINDS.icon(f.kind)} <a href="${fileUrl(f.path)}" target="_blank">${esc(f.name)}</a> <span class="dc">${esc(fmtAny(f))}</span>
+        <button class="more" data-restore="${esc(f.path)}">Put back</button></div>`).join("") + `</details>`;
+  }
+  h += `<div class="pn" style="margin-top:30px"><a href="#">← All trips</a><span>${next ? `<a href="#c=${next.id}">${esc(next.name)} →</a>` : ""}</span></div>`;
+  $("main").innerHTML = h;
+  if (keep) scrollTo(0, y0); else scrollTo(0, 0);
+}
+
+// ---------- saving ----------
+async function update(c, fn) {
+  const r = Object.assign({}, saved[c.id]);
+  r.added = [...new Set(r.added || [])]; r.removed = [...new Set(r.removed || [])];
+  fn(r);
+  saved[c.id] = r;
+  const res = await fetch("/api/trips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, record: r }) });
+  if (!res.ok) alert("Couldn't save. Is the local server running?");
+  const idx = chapters.findIndex(x => x.id === c.id);
+  chapters[idx] = buildOne(c.id, r);
+  renderChapter(c.id, true);
+}
+
+function route() {
+  const m = location.hash.match(/^#c=(.+)$/);
+  if (m) { if (panel.id !== decodeURIComponent(m[1])) Object.assign(panel, { open: false, id: null, q: "", list: null }); renderChapter(decodeURIComponent(m[1])); }
+  else renderIndex();
+}
+addEventListener("hashchange", route);
+CARDS.bind(document.body);   // ▶ Play on voice memo cards (cards.js)
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const c = cur.c;
+  if (b.dataset.more) { document.querySelectorAll(`.cards[data-day="${b.dataset.more}"] > [hidden]`).forEach(a => a.hidden = false); b.remove(); return; }
+  if (b.dataset.x) {             // ✕ on a file: unpin if you added it, otherwise remove it from this chapter
+    e.preventDefault(); e.stopPropagation();
+    const p = b.dataset.x;
+    return update(c, r => {
+      const wasAdded = r.added.includes(p);
+      r.added = r.added.filter(x => x !== p);
+      if (!wasAdded || c.notes.includes(p)) r.removed.push(p);   // in the dates, or a matched trip note: hide it here
+    });
+  }
+  if (b.dataset.restore) { const p = b.dataset.restore; return update(c, r => { r.removed = r.removed.filter(x => x !== p); }); }
+  if (b.dataset.pin) {
+    const p = b.dataset.pin;
+    const shown = c.files.concat(c.extra).some(f => f.path === p);
+    return update(c, r => {
+      if (r.added.includes(p)) r.added = r.added.filter(x => x !== p);
+      else if (shown) r.removed.push(p);                    // e.g. a matched trip note: "Added ✓" → take it out
+      else { r.added.push(p); r.removed = r.removed.filter(x => x !== p); }
+    });
+  }
+  if (b.id === "renameOpen") {
+    const h2 = b.closest("h2");
+    h2.outerHTML = `<form class="rnform" id="rnform"><input id="rnin" maxlength="120" value="${esc(c.name)}" aria-label="Trip name">` +
+      `<button type="submit">Save</button><button type="button" class="cancel" id="renameCancel">Cancel</button></form>`;
+    const inp = $("rnin"); inp.focus(); inp.select();
+    return;
+  }
+  if (b.id === "renameCancel") return renderChapter(c.id, true);
+  if (b.id === "addOpen") { Object.assign(panel, { open: true, id: c.id, q: "" }); return loadPanel(c); }
+  if (b.id === "addClose") { panel.open = false; return renderChapter(c.id, true); }
+  if (b.id === "addMore") { panel.shown += 60; return renderChapter(c.id, true); }
+}, true);
+document.addEventListener("submit", e => {
+  if (e.target.id !== "rnform") return;
+  e.preventDefault();
+  const v = $("rnin").value.trim().replace(/\s+/g, " "), c = cur.c;
+  if (!v || v === c.name) return renderChapter(c.id, true);
+  update(c, r => { r.name = v; });
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && e.target.id === "rnin") { e.stopPropagation(); renderChapter(cur.c.id, true); } }, true);
+let qT;
+document.addEventListener("input", e => {
+  if (e.target.id !== "addq") return;
+  clearTimeout(qT);
+  qT = setTimeout(() => {
+    panel.q = e.target.value.trim();
+    loadPanel(cur.c).then(() => { const q = $("addq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } });
+  }, 400);
+});
+
+fetch("/api/trips").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(d => {
+  saved = d || {};
+  chapters = buildChapters();
+  route();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journal · Review undated Keep text</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f4f4f2; --border: #e2e2df;
+  --text-primary: #191919; --text-secondary: #666666; --accent: #257de0;
+  --good: #0a8a2a; --bad: #c63b3b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-1: #191919; --surface-2: #222220; --border: #333331;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --accent: #338ced; --good: #3cbf5c; --bad: #ec6a6a;
+  }
+}
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); min-height: 100vh; padding: 20px 28px 80px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 14px; max-width: 900px; }
+a { color: var(--accent); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; position: sticky; top: 0; z-index: 5;
+  background: var(--surface-1); padding: 8px 0; border-bottom: 1px solid var(--border); }
+.chip { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 999px;
+  padding: 3px 11px; font: inherit; font-size: 13px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 14px; }
+.pair { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--surface-2); }
+.pair.done { opacity: .55; }
+.imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.imgs figure { margin: 0; }
+.imgs img { width: 100%; height: 170px; object-fit: contain; background: #0002; border-radius: 6px; display: block; }
+.imgs .none { height: 170px; display: grid; place-items: center; color: var(--text-secondary); font-size: 12px;
+  border: 1px dashed var(--border); border-radius: 6px; }
+figcaption { font-size: 11px; color: var(--text-secondary); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { font-size: 12px; color: var(--text-secondary); margin: 6px 0; }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.btns button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+.btns button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); margin-left: 6px; }
+.item { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--surface-2); margin-bottom: 12px; max-width: 980px; }
+.item.done { opacity: .6; }
+.item h3 { margin: 0 0 4px; font-size: 15px; }
+.item .src { font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+.item pre { white-space: pre-wrap; font: 13px/1.5 system-ui, sans-serif; max-height: 220px; overflow: auto; margin: 0 0 10px;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.row select, .row button { font: inherit; font-size: 13px; padding: 4px 9px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+.row button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ans { font-size: 12px; color: var(--good); margin-left: 6px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <script src="nav.js"></script>
+  <h1>Review undated Keep text</h1>
+  <div class="sub">Keep text with no date of its own, from exports that sit outside the year folders (<code>000-misc</code>, the Obsidian vault).
+    Pick the year it belongs to (the suggestion is the year of the first dated note inside it, where there is one), or <b>Skip</b> to leave it out.
+    It's then filed as <code>&lt;year&gt;/text/keep/undated/</code>, dated to that year, when you run
+    <code>python3 tools/notes_to_journal.py undated --apply</code>. Answers save to <code>curation/keep-undated-decisions.tsv</code>.</div>
+  <div class="bar" id="bar"></div>
+  <div id="list"></div>
+</div>
+<script src="keep-review-data.js"></script>
+<script>
+(function () {
+  const R = (window.KEEP_REVIEW || []).slice().sort((a, b) => (a.suggest || 9999) - (b.suggest || 9999) || b.words - a.words);
+  let DEC = {}, filter = "open";
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const YEARS = []; for (let y = 2026; y >= 2010; y--) YEARS.push(y);
+  const groups = { open: ["To answer", r => !DEC[r.id]], done: ["Answered", r => !!DEC[r.id]], all: ["All", () => true] };
+  function bar() {
+    const left = R.filter(r => !DEC[r.id]).length;
+    document.getElementById("bar").innerHTML = Object.entries(groups).map(([k, [l, f]]) =>
+      `<button class="chip" data-f="${k}" aria-pressed="${k === filter}">${l} (${R.filter(f).length})</button>`).join("") +
+      `<span class="meta" style="margin-left:8px">${left ? left + " still to answer" : "All answered ✓ — run the --apply command"}</span>`;
+  }
+  function card(r) {
+    const d = DEC[r.id] || "";
+    const sel = d && d !== "skip" ? +d : (r.suggest || "");
+    return `<div class="item ${d ? "done" : ""}" data-id="${r.id}">
+      <h3>${esc(r.title)}</h3>
+      <div class="src">${r.words.toLocaleString()} words · from ${r.sources.map(esc).join(" · ")}${r.suggest ? ` · first dated note ${r.suggest}` : ""}</div>
+      <pre>${esc(r.text)}${r.words > 250 ? "\n…" : ""}</pre>
+      <div class="row"><select>${'<option value="">year…</option>' + YEARS.map(y => `<option ${y === sel ? "selected" : ""}>${y}</option>`).join("")}</select>
+        <button data-act="year" aria-pressed="${!!d && d !== "skip"}">File under this year</button>
+        <button data-act="skip" aria-pressed="${d === "skip"}">Skip</button>
+        ${d ? `<button data-act="clear">Undo</button><span class="ans">${d === "skip" ? "skipped" : "→ " + d}</span>` : ""}</div></div>`;
+  }
+  function render() {
+    bar();
+    const list = R.filter(groups[filter][1]);
+    document.getElementById("list").innerHTML = list.map(card).join("") || `<div class="meta">Nothing here.</div>`;
+  }
+  async function save(id, v) {
+    const r = await fetch("/api/keep-undated", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, decision: v }) });
+    if (!r.ok) return alert("Couldn't save (is tools/serve.py running?)");
+    if (v) DEC[id] = v; else delete DEC[id];
+    render();
+  }
+  document.addEventListener("click", e => {
+    const c = e.target.closest("[data-f]"); if (c) { filter = c.dataset.f; return render(); }
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    const it = b.closest(".item"), id = it.dataset.id;
+    if (b.dataset.act === "skip") return save(id, "skip");
+    if (b.dataset.act === "clear") return save(id, "");
+    const y = it.querySelector("select").value;
+    if (!y) return alert("Pick a year first");
+    save(id, y);
+  });
+  fetch("/api/keep-undated").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(d => { DEC = d; render(); });
+})();
+</script>
+</body>
+</html>

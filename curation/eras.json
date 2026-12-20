@@ -1,0 +1,54 @@
+{
+  "_about": "Life eras for viewer/eras.html. Edit freely: 'start' is inclusive, 'end' is exclusive (the next era's start). Dates are YYYY-MM-DD; an era with no end runs to today. 'color' sets the era's color in every view (light and dark mode); any CSS color works. These are example eras: replace them with your own.",
+  "eras": [
+    {
+      "id": "school",
+      "name": "School",
+      "start": "2005-01-01",
+      "end": "2014-09-01",
+      "color": {
+        "light": "oklch(0.58 0.14 250)",
+        "dark": "oklch(0.70 0.13 250)"
+      }
+    },
+    {
+      "id": "college",
+      "name": "College",
+      "start": "2014-09-01",
+      "end": "2018-07-01",
+      "color": {
+        "light": "oklch(0.42 0.13 18)",
+        "dark": "oklch(0.58 0.15 18)"
+      }
+    },
+    {
+      "id": "first-job",
+      "name": "First job",
+      "start": "2018-07-01",
+      "end": "2021-06-01",
+      "color": {
+        "light": "oklch(0.55 0.10 158)",
+        "dark": "oklch(0.66 0.11 158)"
+      }
+    },
+    {
+      "id": "new-city",
+      "name": "New city",
+      "start": "2021-06-01",
+      "end": "2024-01-01",
+      "color": {
+        "light": "oklch(0.53 0.16 300)",
+        "dark": "oklch(0.68 0.15 300)"
+      }
+    },
+    {
+      "id": "settling-in",
+      "name": "Settling in",
+      "start": "2024-01-01",
+      "color": {
+        "light": "oklch(0.70 0.17 55)",
+        "dark": "oklch(0.75 0.16 55)"
+      }
+    }
+  ]
+}

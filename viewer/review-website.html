@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journal · Review website images</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f4f4f2; --border: #e2e2df;
+  --text-primary: #191919; --text-secondary: #666666; --accent: #257de0;
+  --good: #0a8a2a; --bad: #c63b3b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-1: #191919; --surface-2: #222220; --border: #333331;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --accent: #338ced; --good: #3cbf5c; --bad: #ec6a6a;
+  }
+}
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); min-height: 100vh; padding: 20px 28px 80px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 14px; max-width: 900px; }
+a { color: var(--accent); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; position: sticky; top: 0; z-index: 5;
+  background: var(--surface-1); padding: 8px 0; border-bottom: 1px solid var(--border); }
+.chip { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 999px;
+  padding: 3px 11px; font: inherit; font-size: 13px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 14px; }
+.pair { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--surface-2); }
+.pair.done { opacity: .55; }
+.imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.imgs figure { margin: 0; }
+.imgs img { width: 100%; height: 170px; object-fit: contain; background: #0002; border-radius: 6px; display: block; }
+.imgs .none { height: 170px; display: grid; place-items: center; color: var(--text-secondary); font-size: 12px;
+  border: 1px dashed var(--border); border-radius: 6px; }
+figcaption { font-size: 11px; color: var(--text-secondary); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { font-size: 12px; color: var(--text-secondary); margin: 6px 0; }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.btns button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+.btns button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); margin-left: 6px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <script src="nav.js"></script>
+  <h1>Review website images</h1>
+  <div class="sub">Images from your website's scroll (<code>content/</code>), each next to the closest photo already in the journal.
+    <b>Same photo</b>: not copied (your journal original stays). <b>Add to journal</b>: copied into its year folder.
+    <b>Skip</b>: not copied at all. Pairs the matcher is sure about are pre-decided; you can override any of them.
+    Answers save to <code>curation/website-scroll-decisions.tsv</code>.</div>
+  <div class="bar" id="bar"></div>
+  <div class="grid" id="grid"></div>
+</div>
+<script src="website-review-data.js"></script>
+<script>
+(function () {
+  const P = window.WEBSITE_PLAN || [];
+  let DEC = {}, filter = "review";
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const auto = p => p.action === "match" ? "same" : p.action === "copy" ? "keep" : "";
+  const final = p => DEC[p.image] || auto(p);
+  const fmt = d => d ? new Date(d).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "no date";
+  const groups = {
+    review: ["Needs you", p => p.action === "review"],
+    copy: ["Will be added", p => final(p) === "keep"],
+    match: ["Same as a journal photo", p => final(p) === "same"],
+    skip: ["Skipped", p => final(p) === "skip"],
+    all: ["All", () => true],
+  };
+  function bar() {
+    const open = P.filter(p => p.action === "review" && !DEC[p.image]).length;
+    document.getElementById("bar").innerHTML = Object.entries(groups).map(([k, [label, f]]) =>
+      `<button class="chip" data-f="${k}" aria-pressed="${k === filter}">${label} (${P.filter(f).length})</button>`).join("") +
+      `<span class="meta" style="margin-left:8px">${open ? open + " still to answer" : "All answered ✓"}</span>`;
+  }
+  function card(p) {
+    const f = final(p);
+    const right = p.matchKey ? `<img loading="lazy" src="thumbs/${esc(p.matchKey)}.jpg" alt="">` : `<div class="none">no close photo</div>`;
+    const b = (v, label) => `<button data-i="${esc(p.image)}" data-v="${v}" aria-pressed="${f === v}">${label}</button>`;
+    return `<div class="pair ${p.action === "review" && DEC[p.image] ? "done" : ""}">
+      <div class="imgs"><figure><img loading="lazy" src="thumbs/website/${esc(p.thumb)}" alt=""><figcaption>Website · ${esc(p.image)}</figcaption></figure>
+        <figure>${right}<figcaption>Journal · ${esc(p.match || "—")}</figcaption></figure></div>
+      <div class="meta">${esc(fmt(p.date))}${p.note ? `<span class="tag">${esc(p.note)}</span>` : ""}
+        <span class="tag">difference ${esc(p.dist)}${p.hours !== "" ? ` · ${esc(p.hours)} h apart` : ""}</span></div>
+      <div class="btns">${b("same", "Same photo")}${b("keep", "Add to journal")}${b("skip", "Skip")}</div></div>`;
+  }
+  function render() {
+    bar();
+    const list = P.filter(groups[filter][1]);
+    document.getElementById("grid").innerHTML = list.map(card).join("") || `<div class="meta">Nothing here.</div>`;
+  }
+  document.addEventListener("click", async e => {
+    const c = e.target.closest("[data-f]");
+    if (c) { filter = c.dataset.f; return render(); }
+    const b = e.target.closest("button[data-i]");
+    if (!b) return;
+    const img = b.dataset.i, p = P.find(x => x.image === img);
+    let v = b.dataset.v;
+    if (final(p) === v && DEC[img]) v = "";           // clicking your answer again clears it
+    else if (v === auto(p)) v = p.action === "review" ? v : "";   // agreeing with the matcher needs no entry
+    const r = await fetch("/api/website-scroll", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: img, decision: v }) });
+    if (!r.ok) return alert("Couldn't save (is tools/serve.py running?)");
+    if (v) DEC[img] = v; else delete DEC[img];
+    render();
+  });
+  fetch("/api/website-scroll").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(d => { DEC = d; render(); });
+})();
+</script>
+</body>
+</html>

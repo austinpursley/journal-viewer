@@ -1,0 +1,13 @@
+{
+  "_about": "Account data streams: raw exports from online accounts, kept in the journal folder and only ever read. 'root' is relative to JOURNAL (journal.conf) unless absolute. Each stream is a folder under 'root' with one dated folder per export (e.g. calendar/2026-12-17-google-takeout/). tools/update.py runs each stream's importer over all of its exports; newer exports win where they overlap. Each importer writes index/streams/<stream>.json (record format: tools/streams.py); tools/merge_streams.py adds them to the index, search and views. 'needs_evidence': show a record only if your other files show it happened.",
+  "root": "account-data-stream",
+  "streams": {
+    "calendar": {
+      "importer": "tools/import_calendar.py",
+      "files": "*.ics",
+      "about": "Google Calendar (Takeout > Calendar). Shown as 'event' artifacts when other files show the event happened.",
+      "label": "Calendar",
+      "needs_evidence": true
+    }
+  }
+}

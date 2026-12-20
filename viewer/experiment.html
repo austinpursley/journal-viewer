@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Journal · Experiment</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f4f4f2; --empty: #ececea; --border: #e2e2df;
+  --text-primary: #191919; --text-secondary: #666666; --accent: #257de0;
+  --s0: #cce3fd; --s1: #9dc8f7; --s2: #6aabf1; --s3: #338ced; --s4: #2370cd; --s5: #0f4a96;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-1: #191919; --surface-2: #222220; --empty: #2a2a28; --border: #333331;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --accent: #338ced;
+    --s0: #0e3d7e; --s1: #1757ac; --s2: #2370cd; --s3: #338ced; --s4: #6aabf1; --s5: #b6d5f8;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); min-height: 100vh; padding: 20px 28px 60px; }
+h1 { font-size: 20px; margin: 0 0 2px; font-weight: 600; }
+.sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 16px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; }
+.chip { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+  border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.chip[aria-pressed="false"] { color: var(--text-secondary); opacity: .55; }
+.chip .ki { font-size: 13px; line-height: 1; }
+.chip .n { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+input[type=search] { font: inherit; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-1); color: var(--text-primary); width: 240px; }
+button.act { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text-primary); cursor: pointer; }
+.spacer { flex: 1; }
+.grid-wrap { overflow-x: auto; }
+.grid { display: grid; grid-template-columns: 44px repeat(53, var(--cell)) 20px 110px; gap: 2px; align-items: center; width: max-content; }
+.ylabel { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; text-align: right; padding-right: 6px; cursor: pointer; }
+.mlabel { font-size: 11px; color: var(--text-secondary); height: 16px; white-space: nowrap; overflow: visible; }
+.cell { width: var(--cell); height: var(--cell); border-radius: calc(var(--cell) / 4.5); background: var(--empty); cursor: pointer; }
+.cell.q { margin-left: 6px; border-radius: 50%; }
+.cell:hover, .cell.sel { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+.cell[data-l="0"] { background: var(--s0); } .cell[data-l="1"] { background: var(--s1); }
+.cell[data-l="2"] { background: var(--s2); } .cell[data-l="3"] { background: var(--s3); }
+.cell[data-l="4"] { background: var(--s4); } .cell[data-l="5"] { background: var(--s5); }
+.cell.none { cursor: default; }
+.ytotal { display: flex; align-items: center; gap: 6px; padding-left: 10px; font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ytotal .bar { height: 6px; border-radius: 0 3px 3px 0; background: var(--s3); }
+.legend { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-secondary); margin: 10px 0 0 46px; }
+.legend .cell { cursor: default; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+  box-shadow: 0 6px 20px rgba(0,0,0,.22); border-radius: 8px; padding: 8px 10px; font-size: 12px; z-index: 10; display: none; min-width: 160px; }
+.tip b { font-weight: 600; } .tip .row { display: flex; justify-content: space-between; gap: 14px; }
+.tip .row span:last-child { font-variant-numeric: tabular-nums; }
+.panel { margin-top: 26px; border-top: 1px solid var(--border); padding-top: 16px; }
+.panel h2 { font-size: 16px; margin: 0 0 4px; font-weight: 600; }
+.panel .meta { color: var(--text-secondary); font-size: 13px; margin-bottom: 12px; }
+.day { margin: 14px 0 6px; font-size: 13px; font-weight: 600; }
+.day .ev { font-weight: 400; color: var(--text-secondary); }
+.thumbs { display: flex; flex-wrap: wrap; gap: 4px; }
+.thumbs a { position: relative; display: block; width: 120px; height: 120px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumbs .badge { position: absolute; left: 4px; bottom: 4px; background: rgba(0,0,0,.6); color: #fff; font-size: 10px; padding: 1px 5px; border-radius: 4px; }
+.thumbs .noimg { display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-secondary); padding: 6px; text-align: center; word-break: break-all; }
+.items { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.item { display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; background: var(--surface-2); border-radius: 6px; }
+.item .k { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); min-width: 52px; display: flex; gap: 5px; align-items: center; }
+.item .k .ki { font-size: 12px; line-height: 1; text-transform: none; }
+.item a { color: var(--text-primary); text-decoration: none; font-weight: 500; }
+.item a:hover { text-decoration: underline; }
+.item .snip { color: var(--text-secondary); font-size: 12px; }
+.item .tags { font-size: 11px; color: var(--accent); }
+.item audio { height: 28px; }
+.item .page { flex: 0 0 auto; width: 64px; align-self: flex-start; border: 1px solid var(--border); border-radius: 3px; overflow: hidden; background: #fff; }
+.item .page img { display: block; width: 100%; height: auto; max-height: 90px; object-fit: cover; object-position: top; }
+.item .page:hover { border-color: var(--text-secondary); }
+.trbtn { font: inherit; font-size: 12px; margin-top: 4px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+.tr { margin-top: 8px; max-height: 360px; overflow-y: auto; font-size: 13px; line-height: 1.5; padding-right: 6px; }
+.tr p { margin: 0 0 4px; }
+.tr .ts { font-size: 11px; color: var(--accent); cursor: pointer; font-variant-numeric: tabular-nums; margin-right: 6px; }
+mark { background: #f2a60055; color: inherit; border-radius: 2px; }
+.item { flex-wrap: wrap; }
+.approx { font-size: 11px; color: var(--text-secondary); border: 1px dashed var(--border); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.more { margin-top: 8px; }
+.yearhead { font-size: 15px; font-weight: 600; margin: 22px 0 4px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+/* ---------- v1 ---------- */
+.palpick { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+.palpick select { font: inherit; font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
+.palpick input[type=range] { width: 90px; }
+.palpick input[disabled] { opacity: .35; }
+.swatches { display: inline-flex; gap: 1px; }
+.swatches i { width: 7px; height: 16px; display: block; border-radius: 1px; }
+.exp { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin: 0 0 16px; background: var(--surface-2); }
+.exp summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.exp .hint { font-weight: 400; color: var(--text-secondary); font-size: 12px; margin-left: 6px; }
+.expgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px 22px; margin: 10px 0 6px; }
+.expgrid label { display: grid; grid-template-columns: 118px 1fr 44px; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary); }
+.expgrid label .v { font-variant-numeric: tabular-nums; color: var(--text-primary); text-align: right; }
+.expgrid select, .expgrid input[type=range] { width: 100%; }
+.expgrid select { font: inherit; font-size: 12px; padding: 2px 4px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
+.expbtns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.expbtns code { font-size: 11px; color: var(--text-secondary); word-break: break-all; }
+.palnote { font-size: 12px; color: var(--text-secondary); margin: -10px 0 12px; }
+.vtag { font-size: 12px; font-weight: 500; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; vertical-align: middle; margin-left: 6px; }
+.viz-root { --card: 184px; --gap: 8px; --cell: 14px; --tint: 7%; --htint: 16%; }
+.ylabel { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
+.ylabel::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--yc); flex: 0 0 auto; }
+.cell.yr { background: color-mix(in oklab, var(--yc) var(--pct), var(--empty)); }
+.ytotal .bar { background: var(--yc); }
+.panel h2 { display: flex; align-items: center; gap: 8px; }
+/* Square cards for every kind of file */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, var(--card)); gap: var(--gap); }
+/* transcript dialog */
+dialog.trd { width: min(760px, 92vw); max-height: 86vh; border: 1px solid var(--border); border-radius: 12px; padding: 0; background: var(--surface-1); color: var(--text-primary); }
+</style>
+<link rel="stylesheet" href="cards.css">
+</head>
+<body>
+<div class="viz-root">
+  <script src="nav.js"></script>
+  <h1>Experiment <span class="sub" style="font-size:13px;font-weight:400">· a sandbox copy of the old “v1” (By week + On this day)</span></h1>
+  <div class="sub" id="sub"></div>
+  <div class="controls" id="controls">
+    <input type="search" id="q" placeholder="Search names, tags, notes, memo transcripts…">
+    <span id="chips"></span>
+    <span class="spacer"></span>
+    <span class="swatches" id="palSw" title="Current year colors, oldest → newest"></span>
+    <button class="act" id="otd">On this day</button>
+  </div>
+  <details class="exp" id="exp" open><summary>⚙ Experiment controls <span class="hint">changes apply live and are remembered in this browser</span></summary>
+    <div class="expgrid" id="expgrid"></div>
+    <div class="expbtns"><button class="act" id="expReset">Reset</button><button class="act" id="expCopy">Copy settings</button><code id="expOut"></code></div>
+  </details>
+  <div class="grid-wrap"><div class="grid" id="grid"></div></div>
+  <div class="legend" id="legend"></div>
+  <div class="panel" id="panel"></div>
+  <div class="tip" id="tip"></div>
+</div>
+<script src="data.js"></script>
+<script src="streams-data.js"></script>
+<script src="kinds.js"></script>
+<script src="streams.js"></script>
+<script src="cards.js"></script>
+<script src="hide.js"></script>
+<script>
+const J = window.JOURNAL;
+const ROOT_URL = "../sources/";
+const KIND_LABEL = { photo: "Photos", screenshot: "Screenshots", video: "Video", audio: "Audio", note: "Notes", doc: "Docs", event: "Events", other: "Other" };
+const KIND_ORDER = ["photo", "screenshot", "video", "audio", "note", "doc", "event", "other"];
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fileUrl = p => ROOT_URL + p.split("/").map(encodeURIComponent).join("/");
+
+// Decode compact rows into objects; compute year / week bucket.
+const items = J.rows.map(r => {
+  const [path, k, date, prec, src, lat, lon, event, words, tags, snippet, size, conflict, thumb, tr, page] = r;
+  const kind = J.kinds[k];
+  const y = +date.slice(0, 4);
+  let wk = null, md = null, approx = (prec !== "t" && prec !== "d") || src === "mtime" || src === "folder";
+  if (prec !== "y") {
+    const m = +date.slice(5, 7), d = prec === "m" ? 15 : +date.slice(8, 10);
+    const doy = Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 864e5);
+    wk = Math.min(52, Math.floor(doy / 7));
+    if (prec === "t" || prec === "d") md = date.slice(5, 10);
+  }
+  const name = (JOURNAL.titles && JOURNAL.titles[path]) || path.split("/").pop();
+  return { path, name, kind, date, prec, src, lat, lon, event, words, tags, snippet, size, conflict, thumb, tr, page, y, wk, md, approx,
+           hay: (path + " " + name + " " + (tags || "") + " " + (snippet || "")).toLowerCase() };
+});
+const years = [...new Set(items.map(i => i.y))].sort((a, b) => b - a);
+// Each year gets its own hue, spread by the golden angle so neighbouring years differ clearly.
+const DARK = matchMedia("(prefers-color-scheme: dark)").matches;
+// ---- Experiment settings ----
+const DEFAULTS = { p: "sunset", off: 0, rev: true, dL: 0, cm: 1, cell: 14, card: 184, gap: 8, otd: 3, tint: 7, htint: 16, minPct: 22 };
+const X = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem("exp.settings") || "{}"));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ok = (l, c, h) => `oklch(${clamp(l + X.dL, .2, .97).toFixed(3)} ${(c * X.cm).toFixed(3)} ${(((h % 360) + 360) % 360).toFixed(1)})`;
+const sp = y => { const t = Math.min(1, Math.max(0, (y - 2009) / (2026 - 2009))); return X.rev ? 1 - t : t; };  // 0 = oldest … 1 = newest (flipped when reversed)
+const golden = y => (X.rev ? 2026 - y : y - 2001) * 137.508;
+const CLASSIC = DARK ? ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"]
+                     : ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+const PALETTES = {
+  golden:   { label: "Golden spread",       f: (y, o) => ok(DARK ? .72 : .62, .15, golden(y) + o) },
+  vivid:    { label: "Vivid",               f: (y, o) => ok(DARK ? .74 : .64, .21, golden(y) + o) },
+  pastel:   { label: "Pastel",              f: (y, o) => ok(DARK ? .66 : .82, .09, golden(y) + o) },
+  earth:    { label: "Earthy / muted",      f: (y, o) => ok(DARK ? .68 : .58, .075, golden(y) + o) },
+  spectrum: { label: "Spectrum (in order)", f: (y, o) => ok(DARK ? .72 : .63, .16, o + sp(y) * 300) },
+  sunset:   { label: "Sunset ↔ ocean",      f: (y, o) => ok(DARK ? .72 : .63, .17, 55 + o - sp(y) * 170) },
+  decades:  { label: "Decades",             f: (y, o) => {
+              const base = { 200: 75, 201: 175, 202: 330 }[Math.floor(y / 10)] ?? 250, k = (y % 10) / 9;
+              return ok(DARK ? .82 - k * .25 : .78 - k * .3, .14, base + o); } },
+  mono:     { label: "Single hue (fading)", f: (y, o) => ok(DARK ? .45 + sp(y) * .35 : .82 - sp(y) * .37, .05 + sp(y) * .12, 250 + o) },
+  classic:  { label: "Classic 8 (repeats)", f: y => CLASSIC[(X.rev ? 2026 - y : y - 2001) % 8] },
+};
+const yearColor = y => PALETTES[X.p].f(y, +X.off);
+const levelPct = l => Math.round(X.minPct + (100 - X.minPct) * l / 5);
+const kindCounts = {}; items.forEach(i => kindCounts[i.kind] = (kindCounts[i.kind] || 0) + 1);
+
+const state = { kinds: new Set(KIND_ORDER.filter(k => k !== "other")), q: "", sel: null, fts: null };
+const H = initHide(() => render());  // ✕ buttons: hide from timeline (saved via tools/serve.py)
+
+// Years with at least one file you could see: not hidden, and of a type switched on in the filters.
+// (Search doesn't remove rows, so the grid stays put while you search.)
+function liveYears() {
+  const ys = new Set();
+  for (const i of items) if (!H.hidden.has(i.path) && state.kinds.has(i.kind)) ys.add(i.y);
+  return years.filter(y => ys.has(y));
+}
+
+// Filter chips (identity carried by label + dot, never color alone)
+function renderChips() {
+  $("chips").innerHTML = KIND_ORDER.filter(k => kindCounts[k]).map(k =>
+    `<button class="chip" data-k="${k}" aria-pressed="${state.kinds.has(k)}"><span class="ki">${KINDS.icon(k)}</span>${KIND_LABEL[k]} <span class="n">${kindCounts[k].toLocaleString()}</span></button>`).join(" ");
+}
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  const k = b.dataset.k; state.kinds.has(k) ? state.kinds.delete(k) : state.kinds.add(k);
+  renderChips(); render();
+});
+// Search: names/tags locally, plus full text of notes and memo transcripts via the local server
+let qT, qSeq = 0;
+$("q").addEventListener("input", e => { clearTimeout(qT); qT = setTimeout(async () => {
+  state.q = e.target.value.trim().toLowerCase(); state.fts = null;
+  const seq = ++qSeq;
+  if (state.q.length >= 2) {
+    try {
+      const r = await fetch("/api/search?q=" + encodeURIComponent(state.q));
+      if (r.ok && seq === qSeq) state.fts = new Map((await r.json()).hits.map(h => [h.path, h.snippet]));
+    } catch { /* no server: local search only */ }
+  }
+  if (seq === qSeq) render();
+}, 200); });
+
+const visible = () => items.filter(i => !H.hidden.has(i.path) && state.kinds.has(i.kind) && (!state.q || state.fts?.has(i.path) || state.q.split(/\s+/).every(t => i.hay.includes(t))));
+
+let buckets = {};
+function render() {
+  const vis = visible();
+  buckets = {};
+  for (const i of vis) { const key = i.y + ":" + (i.wk ?? "?"); (buckets[key] ||= []).push(i); }
+  const counts = Object.values(buckets).map(b => b.length);
+  const max = Math.max(1, ...counts);
+  // log-scaled quantization into 6 sequential steps
+  const level = n => Math.min(5, Math.floor(Math.log(n) / Math.log(max + 1) * 6));
+  const yTot = {}; vis.forEach(i => yTot[i.y] = (yTot[i.y] || 0) + 1);
+  const yMax = Math.max(1, ...Object.values(yTot));
+
+  let h = `<div></div>`;
+  for (let w = 0; w < 53; w++) {
+    const d = new Date(Date.UTC(2001, 0, 1 + w * 7));
+    const first = w === 0 || new Date(Date.UTC(2001, 0, 1 + (w - 1) * 7)).getUTCMonth() !== d.getUTCMonth();
+    h += `<div class="mlabel">${first ? MON[d.getUTCMonth()] : ""}</div>`;
+  }
+  h += `<div class="mlabel" title="Year known, month unknown">?</div><div class="mlabel" style="padding-left:10px">Files</div>`;
+  const ys = liveYears();
+  const nLive = items.reduce((n, i) => n + !H.hidden.has(i.path), 0);
+  $("sub").textContent = `${nLive.toLocaleString()} files · ${ys[ys.length - 1]}–${ys[0]} · index built ${J.built.replace("T", " ")}`;
+  for (const y of ys) {
+    h += `<div class="ylabel" data-year="${y}" title="Show all of ${y}" style="--yc:${yearColor(y)}">${y}</div>`;
+    for (let w = 0; w <= 53; w++) {
+      const key = y + ":" + (w === 53 ? "?" : w), n = buckets[key]?.length || 0;
+      const sel = state.sel === key ? " sel" : "";
+      h += `<div class="cell${w === 53 ? " q" : ""}${n ? " yr" : " none"}${sel}" data-key="${key}" ${n ? `style="--yc:${yearColor(y)};--pct:${levelPct(level(n))}%"` : ""}></div>`;
+    }
+    const t = yTot[y] || 0;
+    h += `<div class="ytotal" style="--yc:${yearColor(y)}"><div class="bar" style="width:${Math.max(t ? 2 : 0, t / yMax * 60)}px"></div>${t.toLocaleString()}</div>`;
+  }
+  $("grid").innerHTML = h;
+  const steps = [0,1,2,3,4,5].map(l => Math.max(1, Math.ceil(Math.exp(l / 6 * Math.log(max + 1)))));
+  const lc = yearColor(ys[0]);
+  $("legend").innerHTML = `Files per week: <span class="cell none" style="margin-left:6px"></span> 0 ` +
+    steps.map((s, l) => `<span class="cell yr" style="--yc:${lc};--pct:${levelPct(l)}%"></span>`).join("") + ` ${max.toLocaleString()} &nbsp;·&nbsp; each year has its own color; darker = more files` +
+    (state.q ? ` &nbsp;·&nbsp; matching “${esc(state.q)}”: ${vis.length.toLocaleString()} files` : "");
+  if (state.sel?.startsWith("Y")) showYear(+state.sel.slice(1)); else if (state.sel === "OTD") showOTD(); else if (state.sel) showWeek(state.sel);
+}
+
+// Tooltip
+const tip = $("tip");
+$("grid").addEventListener("mousemove", e => {
+  const c = e.target.closest(".cell");
+  if (!c || !buckets[c.dataset.key]) { tip.style.display = "none"; return; }
+  const [y, w] = c.dataset.key.split(":"), b = buckets[c.dataset.key];
+  const byK = {}; b.forEach(i => byK[i.kind] = (byK[i.kind] || 0) + 1);
+  const evs = [...new Set(b.map(i => i.event).filter(Boolean))].slice(0, 3);
+  tip.innerHTML = `<b>${weekTitle(+y, w)}</b><div style="margin:4px 0 2px">${b.length.toLocaleString()} files</div>` +
+    KIND_ORDER.filter(k => byK[k]).map(k => `<div class="row"><span>${KIND_LABEL[k]}</span><span>${byK[k]}</span></div>`).join("") +
+    (evs.length ? `<div style="margin-top:4px;color:var(--text-secondary)">${evs.map(esc).join("<br>")}</div>` : "");
+  tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8), yy = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + "px"; tip.style.top = yy + "px";
+});
+$("grid").addEventListener("mouseleave", () => tip.style.display = "none");
+$("grid").addEventListener("click", e => {
+  const c = e.target.closest(".cell"), yl = e.target.closest(".ylabel");
+  if (c && buckets[c.dataset.key]) { state.sel = c.dataset.key; render(); $("panel").scrollIntoView({ behavior: "smooth" }); }
+  if (yl) { state.sel = "Y" + yl.dataset.year; render(); $("panel").scrollIntoView({ behavior: "smooth" }); }
+});
+$("otd").addEventListener("click", () => { state.sel = "OTD"; render(); $("panel").scrollIntoView({ behavior: "smooth" }); });
+
+function weekTitle(y, w) {
+  if (w === "?") return `${y} · month unknown`;
+  const a = new Date(Date.UTC(y, 0, 1 + w * 7)), b = new Date(Date.UTC(y, 0, 7 + w * 7));
+  return `${MON[a.getUTCMonth()]} ${a.getUTCDate()} – ${MON[b.getUTCMonth()]} ${b.getUTCDate()}, ${y}`;
+}
+
+// ---------- detail panel ----------
+function dayKey(i) { return i.prec === "y" ? i.date : i.prec === "m" ? i.date + " (month only)" : i.date.slice(0, 10); }
+function fmtDay(k) {
+  const m = k.match(/^(\d{4})-(\d\d)-(\d\d)$/);
+  if (!m) return k;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+function cardHtml(i) {   // cards.js draws the card, the same in every view
+  const hb = `<button class="hidebtn" data-hide="${esc(i.path)}" title="Hide from timeline">✕</button>`;
+  return CARDS.html(i, { hb, hit: state.fts?.get(i.path) });
+}
+function renderItems(list, limit = 400) {
+  const groups = {};
+  list.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(i => (groups[dayKey(i)] ||= []).push(i));
+  let h = "", shown = 0;
+  for (const [day, g] of Object.entries(groups)) {
+    if (shown >= limit) break;
+    const evs = [...new Set(g.map(i => i.event).filter(Boolean))];
+    const take = g.slice(0, limit - shown);
+    h += `<div class="day">${esc(fmtDay(day))} <span class="ev">${evs.length ? "· " + evs.map(esc).join(", ") : ""}</span></div>` +
+      `<div class="cards">${take.map(cardHtml).join("")}</div>`;
+    shown += take.length;
+  }
+  if (list.length > shown) h += `<div class="meta more">Showing ${shown} of ${list.length.toLocaleString()} — narrow with the filters or search.</div>`;
+  return h;
+}
+function summary(list) {
+  const byK = {}; list.forEach(i => byK[i.kind] = (byK[i.kind] || 0) + 1);
+  return KIND_ORDER.filter(k => byK[k]).map(k => `${byK[k].toLocaleString()} ${KIND_LABEL[k].toLowerCase()}`).join(" · ");
+}
+function showWeek(key) {
+  const [y, w] = key.split(":"), list = buckets[key] || [];
+  $("panel").innerHTML = `<h2><span class="ychip" style="--yc:${yearColor(+y)}"></span>${weekTitle(+y, w === "?" ? "?" : +w)}</h2><div class="meta">${summary(list)}</div>` + renderItems(list);
+}
+function showYear(y) {
+  const list = visible().filter(i => i.y === y);
+  const evs = {}; list.forEach(i => { if (i.event) evs[i.event] = (evs[i.event] || 0) + 1; });
+  const top = Object.entries(evs).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  $("panel").innerHTML = `<h2><span class="ychip" style="--yc:${yearColor(y)}"></span>${y}</h2><div class="meta">${summary(list)}</div>` +
+    (top.length ? `<div class="meta">Folders/events: ${top.map(([e, n]) => `${esc(e)} (${n})`).join(" · ")}</div>` : "") +
+    renderItems(list, 250);
+}
+function showOTD() {
+  const now = new Date(), win = new Set();
+  for (let d = -X.otd; d <= X.otd; d++) { const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d); win.add(String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0")); }
+  const list = visible().filter(i => i.md && win.has(i.md) && i.y < now.getFullYear() + 1);
+  const byY = {}; list.forEach(i => (byY[i.y] ||= []).push(i));
+  let h = `<h2>On this day</h2><div class="meta">${MON[now.getMonth()]} ${now.getDate()} ± ${X.otd} days, across every year · ${summary(list) || "nothing yet"}</div>`;
+  for (const y of Object.keys(byY).sort((a, b) => b - a)) {
+    const ago = now.getFullYear() - y;
+    h += `<section class="ysec" style="--yc:${yearColor(+y)}"><div class="yearhead"><span class="ychip"></span>${y}` +
+      `<span class="ago">${ago === 0 ? "this year" : ago + " year" + (ago === 1 ? "" : "s") + " ago"}</span><span class="cnt">${summary(byY[y])}</span></div>` +
+      renderItems(byY[y], 60) + `</section>`;
+  }
+  $("panel").innerHTML = h;
+}
+
+// Cards: click opens the in-page viewer (lightbox.js); ▶ Play plays in place (cards.js)
+CARDS.bind($("panel"));
+
+// Experiment controls
+const CONTROLS = [
+  ["p", "Year palette", "select"],
+  ["rev", "Reverse order", "check"],
+  ["off", "Hue shift", 0, 359, 1, "°"],
+  ["dL", "Lightness", -.2, .2, .01, ""],
+  ["cm", "Saturation", 0, 2, .05, "×"],
+  ["minPct", "Faintest week", 5, 60, 1, "%"],
+  ["cell", "Week square size", 8, 24, 1, "px"],
+  ["card", "Card size", 110, 320, 2, "px"],
+  ["gap", "Card gap", 0, 24, 1, "px"],
+  ["otd", "On this day ±", 0, 14, 1, "d"],
+  ["tint", "Year band tint", 0, 30, 1, "%"],
+  ["htint", "Year header tint", 0, 50, 1, "%"],
+];
+$("expgrid").innerHTML = CONTROLS.map(([k, label, a, b, step, unit]) =>
+  a === "select" ? `<label>${label}<select data-k="${k}">${Object.entries(PALETTES).map(([pk, v]) => `<option value="${pk}">${v.label}</option>`).join("")}</select><span></span></label>`
+  : a === "check" ? `<label>${label}<input type="checkbox" data-k="${k}" style="justify-self:start"><span class="v"></span></label>`
+  : `<label>${label}<input type="range" data-k="${k}" min="${a}" max="${b}" step="${step}"><span class="v" data-u="${unit}"></span></label>`).join("");
+function applyX(redraw = true) {
+  const root = document.querySelector(".viz-root");
+  for (const k of ["cell", "card", "gap"]) root.style.setProperty("--" + k, X[k] + "px");
+  root.style.setProperty("--tint", X.tint + "%"); root.style.setProperty("--htint", X.htint + "%");
+  document.querySelectorAll("#expgrid [data-k]").forEach(el => {
+    const k = el.dataset.k;
+    if (el.type === "checkbox") el.checked = X[k]; else el.value = X[k];
+    const v = el.parentNode.querySelector(".v");
+    if (v && el.type === "range") v.textContent = (Math.abs(X[k]) < 1 && X[k] !== 0 ? X[k].toFixed(2) : X[k]) + v.dataset.u;
+  });
+  $("palSw").innerHTML = liveYears().slice().reverse().map(y => `<i title="${y}" style="background:${yearColor(y)}"></i>`).join("");
+  localStorage.setItem("exp.settings", JSON.stringify(X));
+  $("expOut").textContent = JSON.stringify(Object.fromEntries(Object.entries(X).filter(([k, v]) => v !== DEFAULTS[k])));
+  if (redraw) { clearTimeout(applyX.t); applyX.t = setTimeout(render, 30); }
+}
+$("expgrid").addEventListener("input", e => {
+  const el = e.target.closest("[data-k]"); if (!el) return;
+  const k = el.dataset.k;
+  X[k] = el.type === "checkbox" ? el.checked : el.tagName === "SELECT" ? el.value : +el.value;
+  applyX();
+});
+$("expReset").addEventListener("click", () => { Object.assign(X, DEFAULTS); applyX(); });
+$("expCopy").addEventListener("click", async () => {
+  const txt = JSON.stringify(X);
+  try { await navigator.clipboard.writeText(txt); $("expCopy").textContent = "Copied ✓"; } catch { $("expCopy").textContent = "Select the text →"; }
+  setTimeout(() => $("expCopy").textContent = "Copy settings", 1500);
+});
+
+renderChips();
+applyX(false);
+state.sel = "OTD";
+render();
+</script>
+</body>
+</html>

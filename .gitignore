@@ -1,0 +1,23 @@
+# Tracked: code (tools/, viewer pages and scripts), your decisions (curation/), docs.
+# Not tracked: anything rebuilt from the originals, and links to the originals themselves.
+sources/
+index/
+viewer/thumbs/
+viewer/data.js
+viewer/review-data.js
+viewer/trips-data.js
+viewer/streams-data.js
+extracted/
+transcripts/
+.venv
+__pycache__/
+*.pyc
+*.tmp
+.claude/settings.local.json
+viewer/website-review-data.js
+viewer/keep-review-data.js
+backups/
+
+# local setup and demo data
+journal.conf
+demo/

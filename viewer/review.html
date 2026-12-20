@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Journal · Review suspect files</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f4f4f2; --border: #e2e2df;
+  --text-primary: #191919; --text-secondary: #666666; --accent: #257de0;
+  --keep: #008a17; --hide: #ec4647; --redate: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-1: #191919; --surface-2: #222220; --border: #333331;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --accent: #338ced;
+    --keep: #0aac23; --hide: #eb6263; --redate: #9887ef;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); min-height: 100vh; padding: 20px 28px 120px; }
+a { color: inherit; }
+h1 { font-size: 20px; margin: 0 0 2px; font-weight: 600; }
+.sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 14px; }
+.sub a { color: var(--accent); }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.tab { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 999px;
+  padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.tab[aria-selected="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+.tab .n { opacity: .7; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.explain { color: var(--text-secondary); font-size: 13px; margin: 6px 0 14px; }
+.opts { font-size: 13px; color: var(--text-secondary); display: flex; gap: 16px; align-items: center; margin-bottom: 10px; }
+.folder { border: 1px solid var(--border); border-radius: 10px; margin: 12px 0; overflow: hidden; }
+.fhead { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: var(--surface-2); flex-wrap: wrap; }
+.fhead .name { font-weight: 600; font-size: 13px; word-break: break-all; flex: 1; min-width: 200px; }
+.fhead .name span { font-weight: 400; color: var(--text-secondary); }
+.btn { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-primary); cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--text-secondary); }
+.btn.keep { color: var(--keep); } .btn.hide { color: var(--hide); } .btn.redate { color: var(--redate); }
+.grid { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+.card { width: 150px; border-radius: 8px; border: 2px solid transparent; background: var(--surface-2); overflow: hidden; cursor: pointer; position: relative; user-select: none; }
+.card.sel { border-color: var(--accent); }
+.card .img { width: 100%; height: 120px; display: flex; align-items: center; justify-content: center; background: var(--border); }
+.card img { width: 100%; height: 120px; object-fit: cover; display: block; }
+.card .txt { padding: 8px; font-size: 11px; color: var(--text-secondary); height: 120px; overflow: hidden; }
+.card .meta { padding: 5px 7px; font-size: 11px; line-height: 1.3; }
+.card .fn { word-break: break-all; max-height: 2.6em; overflow: hidden; }
+.card .dt { color: var(--text-secondary); }
+.card .dup { color: var(--text-secondary); font-size: 10px; word-break: break-all; }
+.card .open { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,.55); color: #fff; border-radius: 4px; font-size: 11px; padding: 0 5px; text-decoration: none; }
+.card .state { position: absolute; top: 4px; left: 4px; color: #fff; border-radius: 4px; font-size: 10px; padding: 1px 6px; font-weight: 600; }
+.card.d-keep .state { background: var(--keep); } .card.d-hide .state { background: var(--hide); } .card.d-redate .state { background: var(--redate); }
+.card.d-keep, .card.d-hide, .card.d-redate { opacity: .55; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface-1); border-top: 1px solid var(--border);
+  padding: 10px 28px; display: flex; gap: 10px; align-items: center; box-shadow: 0 -4px 16px rgba(0,0,0,.08); }
+.bar .count { font-weight: 600; min-width: 100px; white-space: nowrap; flex-shrink: 0; }
+.bar .btn { flex-shrink: 0; }
+.bar .spacer { flex: 1; }
+.bar .status { color: var(--text-secondary); font-size: 12px; }
+.empty { color: var(--text-secondary); padding: 30px 0; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <script src="nav.js"></script>
+  <h1>Review suspect files</h1>
+  <div class="sub" id="sub"></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="explain" id="explain"></div>
+  <div class="opts"><label><input type="checkbox" id="showDecided"> Show already-decided</label>
+    <span>Click cards to select · Shift-click for a range · “Open” views the original</span></div>
+  <div id="list"></div>
+</div>
+<div class="bar">
+  <span class="count" id="selCount">0 selected</span>
+  <button class="btn keep" data-act="keep" title="Looks right — stop flagging it">✓ Keep</button>
+  <button class="btn hide" data-act="hide" title="Leave out of the timeline (file is not touched)">✕ Hide from timeline</button>
+  <button class="btn redate" data-act="redate" title="Set the correct date">📅 Set date…</button>
+  <button class="btn" data-act="clear" title="Undo the decision">Undo</button>
+  <button class="btn" id="selNone">Clear selection</button>
+  <span class="spacer"></span>
+  <span class="status" id="status"></span>
+  <button class="btn" id="apply" title="Rebuild the index so the timeline reflects your decisions">Apply to timeline</button>
+</div>
+<script src="review-data.js"></script>
+<script>
+const R = window.REVIEW;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fileUrl = p => "../sources/" + p.split("/").map(encodeURIComponent).join("/");
+const dirOf = p => p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "(top)";
+const LABEL = { keep: "KEPT", hide: "HIDDEN", redate: "REDATED" };
+
+let decisions = {};
+let tab = Object.keys(R.reasons).find(k => R.items.some(i => i.reasons.includes(k)));
+const sel = new Set();
+let lastClicked = null, order = [];
+
+async function loadDecisions() {
+  try { decisions = await (await fetch("/api/decisions")).json(); }
+  catch { $("status").textContent = "Can't reach the review server — start it with python3 tools/serve.py"; }
+}
+function undecided(i) { return !decisions[i.path]; }
+
+function renderTabs() {
+  $("tabs").innerHTML = Object.entries(R.reasons).map(([k, [label]]) => {
+    const all = R.items.filter(i => i.reasons.includes(k)), left = all.filter(undecided).length;
+    if (!all.length) return "";
+    return `<button class="tab" data-k="${k}" aria-selected="${k === tab}">${esc(label)}<span class="n">${left}${left !== all.length ? " / " + all.length : ""}</span></button>`;
+  }).join("");
+  $("explain").textContent = R.reasons[tab]?.[1] || "";
+  const total = R.items.length, left = R.items.filter(undecided).length;
+  $("sub").innerHTML = `${left.toLocaleString()} of ${total.toLocaleString()} flagged files still to review · decisions are saved as you go to <code>curation/review-decisions.tsv</code> · originals are never changed`;
+}
+
+function card(i) {
+  const d = decisions[i.path];
+  const media = i.thumb ? `<img loading="lazy" src="thumbs/${i.thumb}.jpg" alt="" onerror="this.parentNode.innerHTML='<div class=txt>no preview</div>'">`
+                        : `<div class="txt">${esc(i.snippet || i.kind)}</div>`;
+  const name = i.path.split("/").pop();
+  const date = d?.action === "redate" ? `→ ${d.date}` : `${i.date.replace("T", " ").slice(0, 16)}${i.prec === "time" || i.prec === "day" ? "" : " ≈"} <span title="date source">(${esc(i.src)})</span>`;
+  return `<div class="card${sel.has(i.path) ? " sel" : ""}${d ? " d-" + d.action : ""}" data-p="${esc(i.path)}">
+    <div class="img">${media}</div>
+    ${d ? `<span class="state">${LABEL[d.action]}</span>` : ""}
+    <a class="open" href="${fileUrl(i.path)}" target="_blank" onclick="event.stopPropagation()">Open</a>
+    <div class="meta"><div class="fn" title="${esc(i.path)}">${esc(name)}</div><div class="dt">${date}</div>
+    ${i.dupOf ? `<div class="dup" title="${esc(i.dupOf)}">copy of …/${esc(i.dupOf.split("/").slice(-2).join("/"))}</div>` : ""}
+    ${i.reasons.length > 1 ? `<div class="dt">also: ${i.reasons.filter(r => r !== tab).map(r => esc(R.reasons[r][0].replace(/^.*?: /, ""))).join(", ")}</div>` : ""}</div></div>`;
+}
+
+function render() {
+  const show = $("showDecided").checked;
+  const items = R.items.filter(i => i.reasons.includes(tab) && (show || undecided(i)));
+  const groups = {};
+  items.forEach(i => (groups[dirOf(i.path)] ||= []).push(i));
+  order = items.map(i => i.path);
+  const entries = Object.entries(groups).sort((a, b) => b[1].length - a[1].length);
+  $("list").innerHTML = entries.length ? entries.map(([dir, g]) => `
+    <div class="folder" data-dir="${esc(dir)}">
+      <div class="fhead"><div class="name">${esc(dir)} <span>· ${g.length} file${g.length > 1 ? "s" : ""}</span></div>
+        <button class="btn" data-fsel="${esc(dir)}">Select all</button>
+        <button class="btn keep" data-fact="keep" data-dir="${esc(dir)}">✓ Keep all</button>
+        <button class="btn hide" data-fact="hide" data-dir="${esc(dir)}">✕ Hide all</button></div>
+      <div class="grid">${g.map(card).join("")}</div></div>`).join("")
+    : `<div class="empty">Nothing left to review here. 🎉</div>`;
+  $("selCount").textContent = `${sel.size} selected`;
+  renderTabs();
+}
+
+async function decide(paths, action, date) {
+  if (!paths.length) return;
+  const r = await fetch("/api/decisions", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items: paths.map(path => ({ path, action, date })) }) });
+  if (!r.ok) { $("status").textContent = "Save failed"; return; }
+  const now = new Date().toISOString();
+  paths.forEach(p => action === "clear" ? delete decisions[p] : decisions[p] = { path: p, action, date: date || "", decided_at: now });
+  paths.forEach(p => sel.delete(p));
+  $("status").textContent = `Saved: ${paths.length} × ${action}. Click “Apply to timeline” when you're done.`;
+  render();
+}
+function askDate(n) {
+  const v = prompt(`Correct date for ${n} file${n > 1 ? "s" : ""}?\nUse YYYY, YYYY-MM or YYYY-MM-DD`);
+  if (v == null) return null;
+  const t = v.trim();
+  if (!/^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(t)) { alert("Use YYYY, YYYY-MM or YYYY-MM-DD"); return null; }
+  return t;
+}
+
+$("tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if (b) { tab = b.dataset.k; sel.clear(); render(); scrollTo(0, 0); } });
+$("showDecided").addEventListener("change", render);
+$("list").addEventListener("click", e => {
+  const fs = e.target.closest("[data-fsel]"), fa = e.target.closest("[data-fact]");
+  if (fs) { order.filter(p => dirOf(p) === fs.dataset.fsel).forEach(p => sel.add(p)); return render(); }
+  if (fa) { return decide(order.filter(p => dirOf(p) === fa.dataset.dir), fa.dataset.fact); }
+  const c = e.target.closest(".card"); if (!c) return;
+  const p = c.dataset.p;
+  if (e.shiftKey && lastClicked) {
+    const [a, b] = [order.indexOf(lastClicked), order.indexOf(p)].sort((x, y) => x - y);
+    order.slice(a, b + 1).forEach(q => sel.add(q));
+  } else sel.has(p) ? sel.delete(p) : sel.add(p);
+  lastClicked = p; render();
+});
+document.querySelector(".bar").addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const paths = [...sel]; if (!paths.length) { $("status").textContent = "Select some files first"; return; }
+  if (b.dataset.act === "redate") { const d = askDate(paths.length); if (d) decide(paths, "redate", d); }
+  else decide(paths, b.dataset.act);
+});
+$("selNone").addEventListener("click", () => { sel.clear(); render(); });
+$("apply").addEventListener("click", async () => {
+  $("status").textContent = "Rebuilding index…";
+  const r = await fetch("/api/rebuild", { method: "POST" });
+  const j = await r.json().catch(() => ({}));
+  $("status").textContent = r.ok ? `Timeline updated. ${(j.log || []).join(" · ")}` : "Rebuild failed: " + (j.error || r.status);
+});
+
+loadDecisions().then(render);
+</script>
+</body>
+</html>

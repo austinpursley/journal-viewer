@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Journal · By week</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f4f4f2; --empty: #ececea; --border: #e2e2df;
+  --text-primary: #191919; --text-secondary: #666666; --accent: #257de0;
+  --s0: #cce3fd; --s1: #9dc8f7; --s2: #6aabf1; --s3: #338ced; --s4: #2370cd; --s5: #0f4a96;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-1: #191919; --surface-2: #222220; --empty: #2a2a28; --border: #333331;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --accent: #338ced;
+    --s0: #0e3d7e; --s1: #1757ac; --s2: #2370cd; --s3: #338ced; --s4: #6aabf1; --s5: #b6d5f8;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); min-height: 100vh; padding: 20px 28px 60px; }
+h1 { font-size: 20px; margin: 0 0 2px; font-weight: 600; }
+.sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 16px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; }
+.chip { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+  border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.chip[aria-pressed="false"] { color: var(--text-secondary); opacity: .55; }
+.chip .ki { font-size: 13px; line-height: 1; }
+.chip .n { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+input[type=search] { font: inherit; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-1); color: var(--text-primary); width: 240px; }
+button.act { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text-primary); cursor: pointer; }
+.spacer { flex: 1; }
+.grid-wrap { overflow-x: auto; }
+.grid { display: grid; grid-template-columns: 44px repeat(53, 14px) 20px 110px; gap: 2px; align-items: center; width: max-content; }
+.ylabel { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; text-align: right; padding-right: 6px; cursor: pointer; }
+.mlabel { font-size: 11px; color: var(--text-secondary); height: 16px; white-space: nowrap; overflow: visible; }
+.cell { width: 14px; height: 14px; border-radius: 3px; background: var(--empty); cursor: pointer; }
+.cell.q { margin-left: 6px; border-radius: 50%; }
+.cell:hover, .cell.sel { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+.cell[data-l="0"] { background: var(--s0); } .cell[data-l="1"] { background: var(--s1); }
+.cell[data-l="2"] { background: var(--s2); } .cell[data-l="3"] { background: var(--s3); }
+.cell[data-l="4"] { background: var(--s4); } .cell[data-l="5"] { background: var(--s5); }
+.cell.none { cursor: default; }
+.ytotal { display: flex; align-items: center; gap: 6px; padding-left: 10px; font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ytotal .bar { height: 6px; border-radius: 0 3px 3px 0; background: var(--s3); }
+.legend { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-secondary); margin: 10px 0 0 46px; }
+.legend .cell { cursor: default; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+  box-shadow: 0 6px 20px rgba(0,0,0,.22); border-radius: 8px; padding: 8px 10px; font-size: 12px; z-index: 10; display: none; min-width: 160px; }
+.tip b { font-weight: 600; } .tip .row { display: flex; justify-content: space-between; gap: 14px; }
+.tip .row span:last-child { font-variant-numeric: tabular-nums; }
+.panel { margin-top: 26px; border-top: 1px solid var(--border); padding-top: 16px; }
+.panel h2 { font-size: 16px; margin: 0 0 4px; font-weight: 600; }
+.panel .meta { color: var(--text-secondary); font-size: 13px; margin-bottom: 12px; }
+.day { margin: 14px 0 6px; font-size: 13px; font-weight: 600; }
+.day .ev { font-weight: 400; color: var(--text-secondary); }
+.thumbs { display: flex; flex-wrap: wrap; gap: 4px; }
+.thumbs a { position: relative; display: block; width: 120px; height: 120px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumbs .badge { position: absolute; left: 4px; bottom: 4px; background: rgba(0,0,0,.6); color: #fff; font-size: 10px; padding: 1px 5px; border-radius: 4px; }
+.thumbs .noimg { display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-secondary); padding: 6px; text-align: center; word-break: break-all; }
+.items { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.item { display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; background: var(--surface-2); border-radius: 6px; }
+.item .k { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); min-width: 52px; display: flex; gap: 5px; align-items: center; }
+.item .k .ki { font-size: 12px; line-height: 1; text-transform: none; }
+.item a { color: var(--text-primary); text-decoration: none; font-weight: 500; }
+.item a:hover { text-decoration: underline; }
+.item .snip { color: var(--text-secondary); font-size: 12px; }
+.item .tags { font-size: 11px; color: var(--accent); }
+.item audio { height: 28px; }
+.item .page { flex: 0 0 auto; width: 64px; align-self: flex-start; border: 1px solid var(--border); border-radius: 3px; overflow: hidden; background: #fff; }
+.item .page img { display: block; width: 100%; height: auto; max-height: 90px; object-fit: cover; object-position: top; }
+.item .page:hover { border-color: var(--text-secondary); }
+.trbtn { font: inherit; font-size: 12px; margin-top: 4px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+.tr { margin-top: 8px; max-height: 360px; overflow-y: auto; font-size: 13px; line-height: 1.5; padding-right: 6px; }
+.tr p { margin: 0 0 4px; }
+.tr .ts { font-size: 11px; color: var(--accent); cursor: pointer; font-variant-numeric: tabular-nums; margin-right: 6px; }
+mark { background: #f2a60055; color: inherit; border-radius: 2px; }
+.item { flex-wrap: wrap; }
+.approx { font-size: 11px; color: var(--text-secondary); border: 1px dashed var(--border); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.more { margin-top: 8px; }
+.yearhead { font-size: 15px; font-weight: 600; margin: 22px 0 4px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+/* ---------- By week ---------- */
+.vtag { font-size: 12px; font-weight: 500; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; vertical-align: middle; margin-left: 6px; }
+.viz-root { --card: 184px; }
+.ylabel { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
+.ylabel::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--yc); flex: 0 0 auto; }
+.cell.yr { background: color-mix(in oklab, var(--yc) var(--pct), var(--empty)); }
+.ytotal .bar { background: var(--yc); }
+.panel h2 { display: flex; align-items: center; gap: 8px; }
+/* Square cards for every kind of file */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, var(--card)); gap: 8px; }
+/* transcript dialog */
+dialog.trd { width: min(760px, 92vw); max-height: 86vh; border: 1px solid var(--border); border-radius: 12px; padding: 0; background: var(--surface-1); color: var(--text-primary); }
+</style>
+<link rel="stylesheet" href="cards.css">
+</head>
+<body>
+<div class="viz-root">
+  <script src="nav.js"></script>
+  <h1>By week</h1>
+  <div class="sub" id="sub"></div>
+  <div class="controls" id="controls">
+    <input type="search" id="q" placeholder="Search names, tags, notes, memo transcripts…">
+    <span id="chips"></span>
+    <span class="spacer"></span>
+    <button class="act" id="thisweek">This week</button>
+  </div>
+  <div class="grid-wrap"><div class="grid" id="grid"></div></div>
+  <div class="legend" id="legend"></div>
+  <div class="panel" id="panel"></div>
+  <div class="tip" id="tip"></div>
+</div>
+<script src="data.js"></script>
+<script src="streams-data.js"></script>
+<script src="kinds.js"></script>
+<script src="streams.js"></script>
+<script src="cards.js"></script>
+<script src="hide.js"></script>
+<script src="eras.js"></script>
+<script>
+const J = window.JOURNAL;
+const ROOT_URL = "../sources/";
+const KIND_LABEL = { photo: "Photos", screenshot: "Screenshots", video: "Video", audio: "Audio", note: "Notes", doc: "Docs", event: "Events", other: "Other" };
+const KIND_ORDER = ["photo", "screenshot", "video", "audio", "note", "doc", "event", "other"];
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fileUrl = p => ROOT_URL + p.split("/").map(encodeURIComponent).join("/");
+
+// Decode compact rows into objects; compute year / week bucket.
+const items = J.rows.map(r => {
+  const [path, k, date, prec, src, lat, lon, event, words, tags, snippet, size, conflict, thumb, tr, page] = r;
+  const kind = J.kinds[k];
+  const y = +date.slice(0, 4);
+  let wk = null, md = null, approx = (prec !== "t" && prec !== "d") || src === "mtime" || src === "folder";
+  if (prec !== "y") {
+    const m = +date.slice(5, 7), d = prec === "m" ? 15 : +date.slice(8, 10);
+    const doy = Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 864e5);
+    wk = Math.min(52, Math.floor(doy / 7));
+    if (prec === "t" || prec === "d") md = date.slice(5, 10);
+  }
+  const name = (JOURNAL.titles && JOURNAL.titles[path]) || path.split("/").pop();
+  return { path, name, kind, date, prec, src, lat, lon, event, words, tags, snippet, size, conflict, thumb, tr, page, y, wk, md, approx,
+           hay: (path + " " + name + " " + (tags || "") + " " + (snippet || "")).toLowerCase() };
+});
+const years = [...new Set(items.map(i => i.y))].sort((a, b) => b - a);
+// Each year gets its own hue, spread by the golden angle so neighbouring years differ clearly.
+const DARK = matchMedia("(prefers-color-scheme: dark)").matches;
+// Year colors: "Sunset ↔ ocean", reversed — newest years warm (orange/red), oldest cool (blue).
+// To try other palettes and settings, use experiment.html.
+// Colors follow your life eras (curation/eras.json, via eras.js): each file takes its era's color.
+const yearColor = y => JERAS.yearColor(y);          // year labels: the era covering most of that year
+const eraC = d => JERAS.color(d);                   // anything dated: its own era
+const kindCounts = {}; items.forEach(i => kindCounts[i.kind] = (kindCounts[i.kind] || 0) + 1);
+
+const state = { kinds: new Set(KIND_ORDER.filter(k => k !== "other")), q: "", sel: null, fts: null };
+const H = initHide(() => render());  // ✕ buttons: hide from timeline (saved via tools/serve.py)
+
+// Years with at least one file you could see: not hidden, and of a type switched on in the filters.
+// (Search doesn't remove rows, so the grid stays put while you search.)
+function liveYears() {
+  const ys = new Set();
+  for (const i of items) if (!H.hidden.has(i.path) && state.kinds.has(i.kind)) ys.add(i.y);
+  return years.filter(y => ys.has(y));
+}
+
+// Filter chips (identity carried by label + dot, never color alone)
+function renderChips() {
+  $("chips").innerHTML = KIND_ORDER.filter(k => kindCounts[k]).map(k =>
+    `<button class="chip" data-k="${k}" aria-pressed="${state.kinds.has(k)}"><span class="ki">${KINDS.icon(k)}</span>${KIND_LABEL[k]} <span class="n">${kindCounts[k].toLocaleString()}</span></button>`).join(" ");
+}
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  const k = b.dataset.k; state.kinds.has(k) ? state.kinds.delete(k) : state.kinds.add(k);
+  renderChips(); render();
+});
+// Search: names/tags locally, plus full text of notes and memo transcripts via the local server
+let qT, qSeq = 0;
+$("q").addEventListener("input", e => { clearTimeout(qT); qT = setTimeout(async () => {
+  state.q = e.target.value.trim().toLowerCase(); state.fts = null;
+  const seq = ++qSeq;
+  if (state.q.length >= 2) {
+    try {
+      const r = await fetch("/api/search?q=" + encodeURIComponent(state.q));
+      if (r.ok && seq === qSeq) state.fts = new Map((await r.json()).hits.map(h => [h.path, h.snippet]));
+    } catch { /* no server: local search only */ }
+  }
+  if (seq === qSeq) render();
+}, 200); });
+
+const visible = () => items.filter(i => !H.hidden.has(i.path) && state.kinds.has(i.kind) && (!state.q || state.fts?.has(i.path) || state.q.split(/\s+/).every(t => i.hay.includes(t))));
+
+let buckets = {};
+function render() {
+  const vis = visible();
+  buckets = {};
+  for (const i of vis) { const key = i.y + ":" + (i.wk ?? "?"); (buckets[key] ||= []).push(i); }
+  const counts = Object.values(buckets).map(b => b.length);
+  const max = Math.max(1, ...counts);
+  // log-scaled quantization into 6 sequential steps
+  const level = n => Math.min(5, Math.floor(Math.log(n) / Math.log(max + 1) * 6));
+  const yTot = {}; vis.forEach(i => yTot[i.y] = (yTot[i.y] || 0) + 1);
+  const yMax = Math.max(1, ...Object.values(yTot));
+
+  let h = `<div></div>`;
+  for (let w = 0; w < 53; w++) {
+    const d = new Date(Date.UTC(2001, 0, 1 + w * 7));
+    const first = w === 0 || new Date(Date.UTC(2001, 0, 1 + (w - 1) * 7)).getUTCMonth() !== d.getUTCMonth();
+    h += `<div class="mlabel">${first ? MON[d.getUTCMonth()] : ""}</div>`;
+  }
+  h += `<div class="mlabel" title="Year known, month unknown">?</div><div class="mlabel" style="padding-left:10px">Files</div>`;
+  const ys = liveYears();
+  const nLive = items.reduce((n, i) => n + !H.hidden.has(i.path), 0);
+  $("sub").textContent = `${nLive.toLocaleString()} files · ${ys[ys.length - 1]}–${ys[0]} · index built ${J.built.replace("T", " ")}`;
+  for (const y of ys) {
+    h += `<div class="ylabel" data-year="${y}" title="Show all of ${y}" style="--yc:${yearColor(y)}">${y}</div>`;
+    for (let w = 0; w <= 53; w++) {
+      const key = y + ":" + (w === 53 ? "?" : w), n = buckets[key]?.length || 0;
+      const sel = state.sel === key ? " sel" : "";
+      h += `<div class="cell${w === 53 ? " q" : ""}${n ? " yr" : " none"}${sel}" data-key="${key}" ${n ? `style="--yc:${w === 53 ? yearColor(y) : eraC(new Date(Date.UTC(y, 0, 4 + w * 7)).toISOString().slice(0, 10))};--pct:${[22, 38, 54, 70, 85, 100][level(n)]}%"` : ""}></div>`;
+    }
+    const t = yTot[y] || 0;
+    h += `<div class="ytotal" style="--yc:${yearColor(y)}"><div class="bar" style="width:${Math.max(t ? 2 : 0, t / yMax * 60)}px"></div>${t.toLocaleString()}</div>`;
+  }
+  $("grid").innerHTML = h;
+  const steps = [0,1,2,3,4,5].map(l => Math.max(1, Math.ceil(Math.exp(l / 6 * Math.log(max + 1)))));
+  const lc = eraC(JERAS.TODAY);
+  $("legend").innerHTML = `Files per week: <span class="cell none" style="margin-left:6px"></span> 0 ` +
+    steps.map((s, l) => `<span class="cell yr" style="--yc:${lc};--pct:${[22, 38, 54, 70, 85, 100][l]}%"></span>`).join("") + ` ${max.toLocaleString()} &nbsp;·&nbsp; darker = more files &nbsp;·&nbsp; colored by era: ${JERAS.legend()}` +
+    (state.q ? ` &nbsp;·&nbsp; matching “${esc(state.q)}”: ${vis.length.toLocaleString()} files` : "");
+  if (state.sel?.startsWith("Y")) showYear(+state.sel.slice(1)); else if (state.sel) showWeek(state.sel);
+}
+
+// Tooltip
+const tip = $("tip");
+$("grid").addEventListener("mousemove", e => {
+  const c = e.target.closest(".cell");
+  if (!c || !buckets[c.dataset.key]) { tip.style.display = "none"; return; }
+  const [y, w] = c.dataset.key.split(":"), b = buckets[c.dataset.key];
+  const byK = {}; b.forEach(i => byK[i.kind] = (byK[i.kind] || 0) + 1);
+  const evs = [...new Set(b.map(i => i.event).filter(Boolean))].slice(0, 3);
+  tip.innerHTML = `<b>${weekTitle(+y, w)}</b><div style="margin:4px 0 2px">${b.length.toLocaleString()} files</div>` +
+    KIND_ORDER.filter(k => byK[k]).map(k => `<div class="row"><span>${KIND_LABEL[k]}</span><span>${byK[k]}</span></div>`).join("") +
+    (evs.length ? `<div style="margin-top:4px;color:var(--text-secondary)">${evs.map(esc).join("<br>")}</div>` : "");
+  tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8), yy = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + "px"; tip.style.top = yy + "px";
+});
+$("grid").addEventListener("mouseleave", () => tip.style.display = "none");
+$("grid").addEventListener("click", e => {
+  const c = e.target.closest(".cell"), yl = e.target.closest(".ylabel");
+  if (c && buckets[c.dataset.key]) { state.sel = c.dataset.key; render(); $("panel").scrollIntoView({ behavior: "smooth" }); }
+  if (yl) { state.sel = "Y" + yl.dataset.year; render(); $("panel").scrollIntoView({ behavior: "smooth" }); }
+});
+// the week containing a date, as a grid key "YYYY:W" (weeks counted from Jan 1, as in the grid)
+function weekKey(d) {
+  const y = d.getFullYear(), doy = Math.floor((Date.UTC(y, d.getMonth(), d.getDate()) - Date.UTC(y, 0, 1)) / 864e5);
+  return y + ":" + Math.min(52, Math.floor(doy / 7));
+}
+$("thisweek").addEventListener("click", () => { state.sel = weekKey(new Date()); render(); $("panel").scrollIntoView({ behavior: "smooth" }); });
+
+function weekTitle(y, w) {
+  if (w === "?") return `${y} · month unknown`;
+  const a = new Date(Date.UTC(y, 0, 1 + w * 7)), b = new Date(Date.UTC(y, 0, 7 + w * 7));
+  return `${MON[a.getUTCMonth()]} ${a.getUTCDate()} – ${MON[b.getUTCMonth()]} ${b.getUTCDate()}, ${y}`;
+}
+
+// ---------- detail panel ----------
+function dayKey(i) { return i.prec === "y" ? i.date : i.prec === "m" ? i.date + " (month only)" : i.date.slice(0, 10); }
+function fmtDay(k) {
+  const m = k.match(/^(\d{4})-(\d\d)-(\d\d)$/);
+  if (!m) return k;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+function cardHtml(i) {   // cards.js draws the card, the same in every view
+  const hb = `<button class="hidebtn" data-hide="${esc(i.path)}" title="Hide from timeline">✕</button>`;
+  return CARDS.html(i, { hb, hit: state.fts?.get(i.path) });
+}
+function renderItems(list, limit = 400, note = true) {
+  const groups = {};
+  list.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(i => (groups[dayKey(i)] ||= []).push(i));
+  let h = "", shown = 0;
+  for (const [day, g] of Object.entries(groups)) {
+    if (shown >= limit) break;
+    const evs = [...new Set(g.map(i => i.event).filter(Boolean))];
+    const take = g.slice(0, limit - shown);
+    h += `<div class="day">${esc(fmtDay(day))} <span class="ev">${evs.length ? "· " + evs.map(esc).join(", ") : ""}</span></div>` +
+      `<div class="cards">${take.map(i => cardHtml(i).replace("<div class=\"card", `<div style="--ec:${eraC(i.date)}" class="card`)).join("")}</div>`;
+    shown += take.length;
+  }
+  if (note && list.length > shown) h += `<div class="meta more">Showing ${shown} of ${list.length.toLocaleString()} — narrow with the filters or search.</div>`;
+  return h;
+}
+function summary(list) {
+  const byK = {}; list.forEach(i => byK[i.kind] = (byK[i.kind] || 0) + 1);
+  return KIND_ORDER.filter(k => byK[k]).map(k => `${byK[k].toLocaleString()} ${KIND_LABEL[k].toLowerCase()}`).join(" · ");
+}
+// files in one era section per month (cards.js), like On this day's year sections
+const sections = (list, limit = 400) => CARDS.byMonth(list, (g, n) => renderItems(g, n, false), { limit, count: summary });
+function showWeek(key) {
+  const [y, w] = key.split(":"), list = buckets[key] || [];
+  $("panel").innerHTML = `<h2><span class="ychip" style="--yc:${w === "?" ? yearColor(+y) : eraC(new Date(Date.UTC(+y, 0, 4 + w * 7)).toISOString().slice(0, 10))}"></span>${weekTitle(+y, w === "?" ? "?" : +w)}</h2><div class="meta">${summary(list)}</div>` + sections(list);
+}
+function showYear(y) {
+  const list = visible().filter(i => i.y === y);
+  const evs = {}; list.forEach(i => { if (i.event) evs[i.event] = (evs[i.event] || 0) + 1; });
+  const top = Object.entries(evs).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  $("panel").innerHTML = `<h2><span class="ychip" style="--yc:${yearColor(y)}"></span>${y}</h2><div class="meta">${summary(list)}</div>` +
+    (top.length ? `<div class="meta">Folders/events: ${top.map(([e, n]) => `${esc(e)} (${n})`).join(" · ")}</div>` : "") +
+    sections(list, 250);
+}
+
+// Cards: click opens the in-page viewer (lightbox.js); ▶ Play plays in place (cards.js)
+CARDS.bind($("panel"));
+
+renderChips();
+// week.html#2023:14 opens that week (links from On this day); otherwise this week
+const fromHash = () => { const m = location.hash.match(/^#(\d{4}):(\d{1,2}|\?)$/); return m ? m[1] + ":" + m[2] : null; };
+state.sel = fromHash() || weekKey(new Date());
+render();
+if (fromHash()) setTimeout(() => $("panel").scrollIntoView(), 50);
+addEventListener("hashchange", () => { const k = fromHash(); if (k) { state.sel = k; render(); $("panel").scrollIntoView({ behavior: "smooth" }); } });
+</script>
+</body>
+</html>
